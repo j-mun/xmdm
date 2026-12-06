@@ -4,24 +4,18 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "xmdm"
-version = "2026.1.0"
+version = "2026.3.0"
 description = "JAX-compatible material data and optical dispersion models"
 readme = "README.md"
 requires-python = ">=3.13"
-license = { text = "MIT" }
 authors = [
   { name = "Jungho Mun", email = "mjh92@postech.ac.kr" }
 ]
 keywords = ["materials", "optics", "jax"]
-classifiers = [
-  "Programming Language :: Python :: 3",
-  "License :: OSI Approved :: MIT License",
-  "Operating System :: OS Independent"
-]
 dependencies = [
-  "numpy",
   "jax",
-  "xser==2026.1",
+  "numpy",
+  "xser==2026.3",
 ]
 
 [project.optional-dependencies]

@@ -4,22 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "xmdm-server"
-version = "2026.1.0"
+version = "2026.3.0"
 description = "HTTP, MCP, and CLI services for XMDM material databases"
 readme = "README.md"
 requires-python = ">=3.13"
-license = { text = "MIT" }
 authors = [
   { name = "Jungho Mun", email = "mjh92@postech.ac.kr" }
 ]
 keywords = ["materials", "optics", "database", "mcp"]
-classifiers = [
-  "Programming Language :: Python :: 3",
-  "License :: OSI Approved :: MIT License",
-  "Operating System :: OS Independent"
-]
 dependencies = [
-  "numpy",
   "xmdm==2026.1.0",
 ]
 
