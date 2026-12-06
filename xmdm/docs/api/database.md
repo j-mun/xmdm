@@ -19,7 +19,7 @@ and record references. Each reference points to one record JSON file, whose
 separate directory per model.
 
 The schema and record examples below describe the bundled database. See the
-[database schema reference](../src/xmdm-db/README.md) for fuller model payload
+[database schema reference](../../src/xmdm-db/README.md) for fuller model payload
 examples and provenance fields.
 
 ## Select and load records
