@@ -18,7 +18,7 @@ def test_public_material_alias_and_bundled_database():
   assert database_directory().name == 'xmdm-db'
 
   material = Material.from_db('Si/a-Si-H', verbose=False)
-  assert material.name == 'silicon (Si)'
+  assert material.name == 'silicon'
   assert material.f.size > 0
 
 

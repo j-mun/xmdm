@@ -53,7 +53,7 @@ catalog entry looks like:
   "schema_version": "1",
   "materials": {
     "Ag": {
-      "name": "Silver (Ag)",
+      "name": "silver",
       "aliases": ["Ag"],
       "records": [
         {

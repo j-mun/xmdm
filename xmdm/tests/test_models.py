@@ -76,7 +76,7 @@ def test_drude_is_jittable_and_differentiable():
 def test_drude_from_database_record():
   model = Drude.from_db('Ag/Ordal')
 
-  assert model.name == 'Silver (Ag)'
+  assert model.name == 'silver'
   assert 'Ordal' in model.ref
   np.testing.assert_allclose(model.omega_p, 9.01)
   np.testing.assert_allclose(model.gamma, 0.018)

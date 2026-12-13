@@ -144,7 +144,7 @@ def test_missing_database_and_material_raise(tmp_path:Path):
 def test_bundled_database_material_is_available():
   material = Material.from_db('Ag/Johnson', verbose=False)
 
-  assert 'Silver' in material.name
+  assert material.name == 'silver'
   assert material.f.ndim == material.re.ndim == material.im.ndim == 1
   assert material.f.size == material.re.size == material.im.size
   assert material.f.size > 4
