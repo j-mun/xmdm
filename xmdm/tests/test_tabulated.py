@@ -9,7 +9,7 @@ import pytest
 from xmdm import Material, Material
 
 
-def _write_material(db: Path) -> None:
+def _write_material(db:Path) -> None:
   material_dir = db / 'Test'
   material_dir.mkdir(parents=True)
   record = {
@@ -50,12 +50,12 @@ def _write_material(db: Path) -> None:
 
 
 @pytest.fixture
-def material_db(tmp_path: Path) -> Path:
+def material_db(tmp_path:Path) -> Path:
   _write_material(tmp_path)
   return tmp_path
 
 
-def test_from_db_loads_custom_data_without_extension(material_db: Path):
+def test_from_db_loads_custom_data_without_extension(material_db:Path):
   material = Material.from_db(
     'Test/linear', db=str(material_db), verbose=False
   )
@@ -70,7 +70,7 @@ def test_from_db_loads_custom_data_without_extension(material_db: Path):
   )
 
 
-def test_from_db_converts_coordinates_and_parameters(material_db: Path):
+def test_from_db_converts_coordinates_and_parameters(material_db:Path):
   material = Material.from_db(
     'Test/linear',
     db=str(material_db),
@@ -89,7 +89,7 @@ def test_from_db_converts_coordinates_and_parameters(material_db: Path):
   np.testing.assert_allclose(material.complex, source_indices ** 2, rtol=1e-6)
 
 
-def test_linear_interpolation_clips_or_extrapolates(material_db: Path):
+def test_linear_interpolation_clips_or_extrapolates(material_db:Path):
   material = Material.from_db(
     'Test/linear', db=str(material_db), verbose=False
   )
@@ -109,7 +109,7 @@ def test_linear_interpolation_clips_or_extrapolates(material_db: Path):
   np.testing.assert_allclose(extrapolated, [1 + 0j, 6 + 0.5j], rtol=1e-6)
 
 
-def test_cubic_interpolation_is_jittable_and_differentiable(material_db: Path):
+def test_cubic_interpolation_is_jittable_and_differentiable(material_db:Path):
   material = Material.from_db(
     'Test/linear', db=str(material_db), verbose=False
   )
@@ -124,7 +124,7 @@ def test_cubic_interpolation_is_jittable_and_differentiable(material_db: Path):
   np.testing.assert_allclose(gradient, 0.01, rtol=1e-5)
 
 
-def test_invalid_interpolation_kind_raises(material_db: Path):
+def test_invalid_interpolation_kind_raises(material_db:Path):
   material = Material.from_db(
     'Test/linear', db=str(material_db), verbose=False
   )
@@ -133,7 +133,7 @@ def test_invalid_interpolation_kind_raises(material_db: Path):
     material.interp(500.0, unit='nm', interp='nearest')
 
 
-def test_missing_database_and_material_raise(tmp_path: Path):
+def test_missing_database_and_material_raise(tmp_path:Path):
   with pytest.raises(ValueError, match='database directory does not exist'):
     Material.from_db('missing', db=str(tmp_path / 'missing'), verbose=False)
 
@@ -159,7 +159,7 @@ def test_avail_lists_bundled_tabulated_materials_and_models():
   assert {'CRC', 'Johnson', 'Palik_ir', 'Palik_vis', 'Rakic'} <= set(models)
 
 
-def test_avail_uses_provided_tabulated_database(tmp_path: Path):
+def test_avail_uses_provided_tabulated_database(tmp_path:Path):
   custom_db = tmp_path / 'custom-tab'
   custom_db.mkdir()
   _write_material(custom_db)
@@ -169,7 +169,7 @@ def test_avail_uses_provided_tabulated_database(tmp_path: Path):
   assert Material.avail('missing', db=str(custom_db)) == []
 
 
-def test_k_tables_and_nonlinear_index_tables(tmp_path: Path):
+def test_k_tables_and_nonlinear_index_tables(tmp_path:Path):
   _write_material(tmp_path)
   record_path = next((tmp_path / 'Test').glob('*.json'))
   record = json.loads(record_path.read_text(encoding='utf-8'))
@@ -197,7 +197,7 @@ def test_k_tables_and_nonlinear_index_tables(tmp_path: Path):
   assert np.isnan(n2_material.n2(531.0, unit='nm'))
 
 
-def test_json_database_rejects_unsupported_schema_version(material_db: Path):
+def test_json_database_rejects_unsupported_schema_version(material_db:Path):
   index_path = material_db / 'index.json'
   index = json.loads(index_path.read_text(encoding='utf-8'))
   index['schema_version'] = '2'
@@ -207,7 +207,7 @@ def test_json_database_rejects_unsupported_schema_version(material_db: Path):
     Material.avail(db=material_db)
 
 
-def test_json_database_rejects_record_paths_outside_root(material_db: Path):
+def test_json_database_rejects_record_paths_outside_root(material_db:Path):
   index_path = material_db / 'index.json'
   index = json.loads(index_path.read_text(encoding='utf-8'))
   index['materials']['Test']['records'][0]['path'] = '../outside.json'

@@ -16,10 +16,10 @@ HTTP_MCP_AUTHORIZATION: ContextVar[str | None] = ContextVar(
 
 
 def create_server(
-    service: DatabaseService | None = None,
+    service:DatabaseService | None=None,
     *,
-    http_transport: bool = False,
-    host: str = '127.0.0.1',
+    http_transport:bool=False,
+    host:str='127.0.0.1',
 ):
   from mcp.server.fastmcp import FastMCP
 
@@ -59,16 +59,16 @@ def create_server(
   server.tool(name='list_records')(database.list_records)
 
   @server.tool(name='get_material')
-  def get_material(material_id: str) -> dict:
+  def get_material(material_id:str) -> dict:
     return database.get_material(material_id)
 
   @server.tool(name='get_record')
   def get_record(
-      record_id: str | None = None,
-      revision: int | None = None,
-      material_id: str | None = None,
-      record_name: str | None = None,
-      model: str | None = None,
+      record_id:str | None=None,
+      revision:int | None=None,
+      material_id:str | None=None,
+      record_name:str | None=None,
+      model:str | None=None,
   ) -> dict:
     if record_id is not None:
       if material_id is not None or record_name is not None:
@@ -80,15 +80,15 @@ def create_server(
 
   @server.tool(name='evaluate_record')
   def evaluate_record(
-      material_id: str | None = None,
-      record_name: str | None = None,
-      model: str | None = None,
-      coordinates: list[float] | None = None,
-      unit: str = 'nm',
-      parameter: str = 'n',
-      interpolation: str = 'linear',
-      record_id: str | None = None,
-      revision: int | None = None,
+      material_id:str | None=None,
+      record_name:str | None=None,
+      model:str | None=None,
+      coordinates:list[float] | None=None,
+      unit:str='nm',
+      parameter:str='n',
+      interpolation:str='linear',
+      record_id:str | None=None,
+      revision:int | None=None,
   ) -> dict:
     if coordinates is None:
       raise ValueError('coordinates are required')
@@ -107,13 +107,13 @@ def create_server(
 
   @server.tool(name='resample_record')
   def resample_record(
-      record_id: str,
-      coordinates: list[float],
-      unit: str,
-      parameter: str,
-      interpolation: str = 'linear',
-      range_policy: str = 'clip',
-      revision: int | None = None,
+      record_id:str,
+      coordinates:list[float],
+      unit:str,
+      parameter:str,
+      interpolation:str='linear',
+      range_policy:str='clip',
+      revision:int | None=None,
   ) -> dict:
     return database.resample_record(
       record_id, coordinates, unit, parameter, interpolation,
@@ -121,36 +121,36 @@ def create_server(
     )
 
   @server.tool(name='validate_record')
-  def validate_record(record_id: str, revision: int | None = None) -> dict:
+  def validate_record(record_id:str, revision:int | None=None) -> dict:
     return database.validate_record(record_id, revision)
 
   @server.resource('xmdm://materials?limit={limit}&offset={offset}')
-  def materials_resource(limit: int = 100, offset: int = 0) -> str:
+  def materials_resource(limit:int=100, offset:int=0) -> str:
     return json.dumps(database.list_materials(limit=limit, offset=offset))
 
   @server.resource('xmdm://materials/{material_id}')
-  def material_resource(material_id: str) -> str:
+  def material_resource(material_id:str) -> str:
     return json.dumps(database.get_material(material_id))
 
   @server.resource('xmdm://records?limit={limit}&offset={offset}')
-  def records_resource(limit: int = 100, offset: int = 0) -> str:
+  def records_resource(limit:int=100, offset:int=0) -> str:
     return json.dumps(database.list_records(limit=limit, offset=offset))
 
   @server.resource('xmdm://records/{record_id}')
-  def record_resource(record_id: str) -> str:
+  def record_resource(record_id:str) -> str:
     return json.dumps(database.get_record_envelope(record_id))
 
   @server.resource('xmdm://records/{record_id}/revisions/{revision}')
-  def revision_resource(record_id: str, revision: int) -> str:
+  def revision_resource(record_id:str, revision:int) -> str:
     return json.dumps(database.get_record_envelope(record_id, revision))
 
   @server.resource('xmdm://records/{record_id}/data?revision={revision}')
-  def record_data_resource(record_id: str, revision: int | None = None) -> str:
+  def record_data_resource(record_id:str, revision:int | None=None) -> str:
     return json.dumps(database.get_record_by_id(record_id, revision)['data'])
 
   @server.resource('xmdm://records/{record_id}/metadata?revision={revision}')
   def record_metadata_resource(
-      record_id: str, revision: int | None = None,
+      record_id:str, revision:int | None=None,
   ) -> str:
     return json.dumps(
       database.get_record_by_id(record_id, revision)['metadata'],
@@ -158,7 +158,7 @@ def create_server(
 
   @server.resource('xmdm://records/{record_id}/provenance?revision={revision}')
   def record_provenance_resource(
-      record_id: str, revision: int | None = None,
+      record_id:str, revision:int | None=None,
   ) -> str:
     return json.dumps(database.get_provenance(record_id, revision))
 
@@ -178,10 +178,10 @@ def create_server(
   if http_transport or principal is not None:
     @server.tool(name='submit_record')
     def submit_record(
-        material_id: str,
-        payload: dict,
-        derivation: dict | None = None,
-        material_name: str | None = None,
+        material_id:str,
+        payload:dict,
+        derivation:dict | None=None,
+        material_name:str | None=None,
     ) -> dict:
       upload_principal = principal
       if http_transport:
@@ -211,12 +211,12 @@ def create_server(
   return server
 
 
-def run(db: str | None = None, backend: str | None = None) -> None:
+def run(db:str | None=None, backend:str | None=None) -> None:
   create_server(DatabaseService(db, backend=backend)).run(transport='stdio')
 
 
 class AuthorizationContextMiddleware:
-  """Make each Streamable HTTP request's bearer header available to tools."""
+  '''Make each Streamable HTTP request's bearer header available to tools.'''
 
   def __init__(self, app):
     self.app = app

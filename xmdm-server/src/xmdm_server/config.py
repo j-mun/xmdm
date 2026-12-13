@@ -8,19 +8,19 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Settings:
-  db: str | None = None
-  host: str = '127.0.0.1'
-  port: int = 8000
-  db_backend: str | None = None
+  db:str | None=None
+  host:str='127.0.0.1'
+  port:int=8000
+  db_backend:str | None=None
 
   @classmethod
   def from_environment(
       cls,
       *,
-      db: str | None = None,
-      host: str | None = None,
-      port: int | None = None,
-      db_backend: str | None = None,
+      db:str | None=None,
+      host:str | None=None,
+      port:int | None=None,
+      db_backend:str | None=None,
   ) -> Settings:
     selected_backend = (
       db_backend

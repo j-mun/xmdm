@@ -8,7 +8,7 @@ from typing import Any
 from .database import tabulated_arrays
 
 
-def numeric_parameter(value: Any, name: str, *, array: bool = False) -> Any:
+def numeric_parameter(value:Any, name:str, *, array:bool=False) -> Any:
   if array and (not isinstance(value, list) or not value):
     raise ValueError(f'{name} must be a non-empty numeric array')
   values = value if array else [value]
@@ -22,7 +22,7 @@ def numeric_parameter(value: Any, name: str, *, array: bool = False) -> Any:
   return value
 
 
-def validate_record_data(record: dict[str, Any]) -> None:
+def validate_record_data(record:dict[str, Any]) -> None:
   model = record['model']
   data = record['data']
   if model == 'tabulated':

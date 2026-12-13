@@ -21,22 +21,22 @@ from ..db.database import (
 Array = jax.Array
 
 
-def _energy_eV(frequency: Array, unit: str) -> Array:
-  """Convert a spectral coordinate to photon energy in eV."""
+def _energy_eV(frequency:Array, unit:str) -> Array:
+  '''Convert a spectral coordinate to photon energy in eV.'''
   return _convert_unit(frequency, unit, 'eV')
 
 
 def _available_model_entries(
-    model: str,
-    name: str | None,
-    db: str | os.PathLike[str] | None,
+    model:str,
+    name:str | None,
+    db:str | os.PathLike[str] | None,
 ) -> list[str]:
   if name is None:
     return available_model_materials(model, db)
   return available_records(name, model, db)
 
 
-def _metadata(record: dict[str, Any], material_name: str) -> dict[str, str | None]:
+def _metadata(record:dict[str, Any], material_name:str) -> dict[str, str | None]:
   source = record.get('metadata', {}).get('source')
   return {
     'name': material_name,
@@ -45,10 +45,10 @@ def _metadata(record: dict[str, Any], material_name: str) -> dict[str, str | Non
 
 
 def _numeric_parameter(
-    value: Any,
-    name: str,
+    value:Any,
+    name:str,
     *,
-    array: bool = False,
+    array:bool=False,
 ) -> Array:
   return jp.asarray(
     numeric_parameter(value, name, array=array), dtype=jp.float32,
@@ -56,31 +56,31 @@ def _numeric_parameter(
 
 
 class Drude(xser.SpecNode):
-  """Free-carrier dispersion model with parameters expressed in eV."""
+  '''Free-carrier dispersion model with parameters expressed in eV.'''
 
   _data = ('eps_inf', 'omega_p', 'gamma')
   _meta = ('name', 'ref')
 
-  eps_inf: Array
-  omega_p: Array
-  gamma: Array
-  name: str | None
-  ref: str | None
+  eps_inf:Array
+  omega_p:Array
+  gamma:Array
+  name:str | None
+  ref:str | None
 
   @classmethod
   def avail(
       cls,
-      name: str | None = None,
-      db: str | os.PathLike[str] | None = None,
+      name:str | None=None,
+      db:str | os.PathLike[str] | None=None,
   ) -> list[str]:
-    """List materials or Drude record names in the selected JSON database."""
+    '''List materials or Drude record names in the selected JSON database.'''
     return _available_model_entries('drude', name, db)
 
   @classmethod
   def from_db(
-      cls, name: str, db: str | os.PathLike[str] | None = None
+      cls, name:str, db:str | os.PathLike[str] | None=None
   ) -> Drude:
-    """Load a material/name record from the material-first JSON database."""
+    '''Load a material/name record from the material-first JSON database.'''
     record, material_name = load_record(name, 'drude', db)
     try:
       parameters = {
@@ -94,14 +94,14 @@ class Drude(xser.SpecNode):
   @classmethod
   def from_params(
       cls,
-      eps_inf: Any,
-      omega_p: Any,
-      gamma: Any,
+      eps_inf:Any,
+      omega_p:Any,
+      gamma:Any,
       *,
-      name: str | None = None,
-      ref: str | None = None,
+      name:str | None=None,
+      ref:str | None=None,
   ) -> Drude:
-    """Create a Drude model; frequency parameters are photon energies in eV."""
+    '''Create a Drude model; frequency parameters are photon energies in eV.'''
     return cls(
       eps_inf=jp.asarray(eps_inf),
       omega_p=jp.asarray(omega_p),
@@ -110,44 +110,44 @@ class Drude(xser.SpecNode):
       ref=ref,
     )
 
-  def eps(self, frequency: Array, unit: str = 'eV') -> Array:
+  def eps(self, frequency:Array, unit:str='eV') -> Array:
     energy = _energy_eV(frequency, unit)
     return self.eps_inf - self.omega_p**2 / (
       energy**2 + 1j * self.gamma * energy
     )
 
-  def n(self, frequency: Array, unit: str = 'eV') -> Array:
+  def n(self, frequency:Array, unit:str='eV') -> Array:
     return jp.sqrt(self.eps(frequency, unit) + 0j)
 
 
 class Lorentz(xser.SpecNode):
-  """One or more damped Lorentz oscillators, with parameters in eV."""
+  '''One or more damped Lorentz oscillators, with parameters in eV.'''
 
   _data = ('eps_inf', 'omega_p', 'gamma', 'omega_0', 'f')
   _meta = ('name', 'ref')
 
-  eps_inf: Array
-  omega_p: Array
-  gamma: Array
-  omega_0: Array
-  f: Array
-  name: str | None
-  ref: str | None
+  eps_inf:Array
+  omega_p:Array
+  gamma:Array
+  omega_0:Array
+  f:Array
+  name:str | None
+  ref:str | None
 
   @classmethod
   def avail(
       cls,
-      name: str | None = None,
-      db: str | os.PathLike[str] | None = None,
+      name:str | None=None,
+      db:str | os.PathLike[str] | None=None,
   ) -> list[str]:
-    """List materials or Lorentz record names in the selected JSON database."""
+    '''List materials or Lorentz record names in the selected JSON database.'''
     return _available_model_entries('lorentz', name, db)
 
   @classmethod
   def from_db(
-      cls, name: str, db: str | os.PathLike[str] | None = None
+      cls, name:str, db:str | os.PathLike[str] | None=None
   ) -> Lorentz:
-    """Load a material/name record from the material-first JSON database."""
+    '''Load a material/name record from the material-first JSON database.'''
     record, material_name = load_record(name, 'lorentz', db)
     try:
       parameters = {
@@ -175,16 +175,16 @@ class Lorentz(xser.SpecNode):
   @classmethod
   def from_params(
       cls,
-      eps_inf: Any,
-      omega_p: Any,
-      gamma: Any,
-      omega_0: Any,
-      f: Any = 1.0,
+      eps_inf:Any,
+      omega_p:Any,
+      gamma:Any,
+      omega_0:Any,
+      f:Any=1.0,
       *,
-      name: str | None = None,
-      ref: str | None = None,
+      name:str | None=None,
+      ref:str | None=None,
   ) -> Lorentz:
-    """Create a Lorentz model; oscillator energies and damping are in eV."""
+    '''Create a Lorentz model; oscillator energies and damping are in eV.'''
     return cls(
       eps_inf=jp.asarray(eps_inf),
       omega_p=jp.asarray(omega_p),
@@ -195,7 +195,7 @@ class Lorentz(xser.SpecNode):
       ref=ref,
     )
 
-  def eps(self, frequency: Array, unit: str = 'eV') -> Array:
+  def eps(self, frequency:Array, unit:str='eV') -> Array:
     energy = _energy_eV(frequency, unit)
     denominator = (
       self.omega_0**2 - energy[..., None]**2
@@ -205,32 +205,32 @@ class Lorentz(xser.SpecNode):
       self.f * self.omega_p**2 / denominator, axis=-1
     )
 
-  def n(self, frequency: Array, unit: str = 'eV') -> Array:
+  def n(self, frequency:Array, unit:str='eV') -> Array:
     return jp.sqrt(self.eps(frequency, unit) + 0j)
 
 
 class Sellmeier(xser.SpecNode):
-  """Lossless Sellmeier dispersion model with wavelength coefficients."""
+  '''Lossless Sellmeier dispersion model with wavelength coefficients.'''
 
   _data = ('B', 'C')
   _meta = ('unit',)
 
-  B: Array
-  C: Array
-  unit: str
+  B:Array
+  C:Array
+  unit:str
 
   @classmethod
   def avail(
       cls,
-      name: str | None = None,
-      db: str | os.PathLike[str] | None = None,
+      name:str | None=None,
+      db:str | os.PathLike[str] | None=None,
   ) -> list[str]:
-    """List materials or Sellmeier record names in the JSON database."""
+    '''List materials or Sellmeier record names in the JSON database.'''
     return _available_model_entries('sellmeier', name, db)
 
   @classmethod
   def from_db(
-      cls, name: str, db: str | os.PathLike[str] | None = None
+      cls, name:str, db:str | os.PathLike[str] | None=None
   ) -> Sellmeier:
     record, _ = load_record(name, 'sellmeier', db)
     data = record['data']
@@ -248,14 +248,14 @@ class Sellmeier(xser.SpecNode):
 
   @classmethod
   def from_params(
-      cls, B: Any, C: Any, unit: str = 'um'
+      cls, B:Any, C:Any, unit:str='um'
   ) -> Sellmeier:
-    """Create a model; ``C`` is in the square of the selected wavelength unit."""
+    '''Create a model; ``C`` is in the square of the selected wavelength unit.'''
     if unit not in ('m', 'nm', 'um'):
       raise ValueError(f'unsupported Sellmeier wavelength unit: {unit!r}')
     return cls(B=jp.asarray(B), C=jp.asarray(C), unit=unit)
 
-  def eps(self, frequency: Array, unit: str = 'um') -> Array:
+  def eps(self, frequency:Array, unit:str='um') -> Array:
     wavelength = _convert_unit(frequency, unit, self.unit)
     wavelength_squared = wavelength[..., None] ** 2
     return 1 + jp.sum(
@@ -263,33 +263,33 @@ class Sellmeier(xser.SpecNode):
       axis=-1,
     )
 
-  def n(self, frequency: Array, unit: str = 'um') -> Array:
+  def n(self, frequency:Array, unit:str='um') -> Array:
     return jp.sqrt(self.eps(frequency, unit) + 0j)
 
 
 class Cauchy(xser.SpecNode):
-  """Cauchy refractive-index model with wavelength coefficients."""
+  '''Cauchy refractive-index model with wavelength coefficients.'''
 
   _data = ('A', 'B', 'C')
   _meta = ('unit',)
 
-  A: Array
-  B: Array
-  C: Array
-  unit: str
+  A:Array
+  B:Array
+  C:Array
+  unit:str
 
   @classmethod
   def avail(
       cls,
-      name: str | None = None,
-      db: str | os.PathLike[str] | None = None,
+      name:str | None=None,
+      db:str | os.PathLike[str] | None=None,
   ) -> list[str]:
-    """List materials or Cauchy record names in the JSON database."""
+    '''List materials or Cauchy record names in the JSON database.'''
     return _available_model_entries('cauchy', name, db)
 
   @classmethod
   def from_db(
-      cls, name: str, db: str | os.PathLike[str] | None = None
+      cls, name:str, db:str | os.PathLike[str] | None=None
   ) -> Cauchy:
     record, _ = load_record(name, 'cauchy', db)
     data = record['data']
@@ -306,9 +306,9 @@ class Cauchy(xser.SpecNode):
 
   @classmethod
   def from_params(
-      cls, A: Any, B: Any, C: Any, unit: str = 'um'
+      cls, A:Any, B:Any, C:Any, unit:str='um'
   ) -> Cauchy:
-    """Create a model; ``B`` and ``C`` use the square/fourth power of unit."""
+    '''Create a model; ``B`` and ``C`` use the square/fourth power of unit.'''
     if unit not in ('m', 'nm', 'um'):
       raise ValueError(f'unsupported Cauchy wavelength unit: {unit!r}')
     return cls(
@@ -318,41 +318,41 @@ class Cauchy(xser.SpecNode):
       unit=unit,
     )
 
-  def n(self, frequency: Array, unit: str = 'um') -> Array:
+  def n(self, frequency:Array, unit:str='um') -> Array:
     wavelength = _convert_unit(frequency, unit, self.unit)
     wavelength_squared = wavelength**2
     return self.A + self.B / wavelength_squared + self.C / wavelength_squared**2
 
-  def eps(self, frequency: Array, unit: str = 'um') -> Array:
+  def eps(self, frequency:Array, unit:str='um') -> Array:
     refractive_index = self.n(frequency, unit)
     return refractive_index**2
 
 
 class RefractiveIndexFormula(xser.SpecNode):
-  """Analytic refractive-index formulas used by RefractiveIndex.INFO."""
+  '''Analytic refractive-index formulas used by RefractiveIndex.INFO.'''
 
   _data = ('coefficients',)
   _meta = ('formula', 'unit', 'wavelength_range', 'name', 'ref')
 
-  coefficients: Array
-  formula: int
-  unit: str
-  wavelength_range: tuple[float, float] | None
-  name: str | None
-  ref: str | None
+  coefficients:Array
+  formula:int
+  unit:str
+  wavelength_range:tuple[float, float] | None
+  name:str | None
+  ref:str | None
 
   @classmethod
   def avail(
       cls,
-      name: str | None = None,
-      db: str | os.PathLike[str] | None = None,
+      name:str | None=None,
+      db:str | os.PathLike[str] | None=None,
   ) -> list[str]:
-    """List materials or RefractiveIndex.INFO formula record names."""
+    '''List materials or RefractiveIndex.INFO formula record names.'''
     return _available_model_entries('rii_formula', name, db)
 
   @classmethod
   def from_db(
-      cls, name: str, db: str | os.PathLike[str] | None = None,
+      cls, name:str, db:str | os.PathLike[str] | None=None,
   ) -> RefractiveIndexFormula:
     record, material_name = load_record(name, 'rii_formula', db)
     data = record['data']
@@ -383,15 +383,15 @@ class RefractiveIndexFormula(xser.SpecNode):
   @classmethod
   def from_params(
       cls,
-      formula: int,
-      coefficients: Any,
-      unit: str = 'um',
-      wavelength_range: tuple[float, float] | None = None,
+      formula:int,
+      coefficients:Any,
+      unit:str='um',
+      wavelength_range:tuple[float, float] | None=None,
       *,
-      name: str | None = None,
-      ref: str | None = None,
+      name:str | None=None,
+      ref:str | None=None,
   ) -> RefractiveIndexFormula:
-    """Create a model using a formula number and its ordered coefficients."""
+    '''Create a model using a formula number and its ordered coefficients.'''
     if isinstance(formula, bool) or not isinstance(formula, int) or not 1 <= formula <= 9:
       raise ValueError('formula must be an integer from 1 to 9')
     if unit not in ('m', 'nm', 'um'):
@@ -416,7 +416,7 @@ class RefractiveIndexFormula(xser.SpecNode):
       ref=ref,
     )
 
-  def n(self, frequency: Array, unit: str = 'um') -> Array:
+  def n(self, frequency:Array, unit:str='um') -> Array:
     wavelength = _convert_unit(frequency, unit, self.unit)
     wavelength_squared = wavelength**2
     coefficients = self.coefficients
@@ -527,7 +527,7 @@ class RefractiveIndexFormula(xser.SpecNode):
 
     raise ValueError(f'unsupported RefractiveIndex.INFO formula: {formula}')
 
-  def eps(self, frequency: Array, unit: str = 'um') -> Array:
+  def eps(self, frequency:Array, unit:str='um') -> Array:
     refractive_index = self.n(frequency, unit)
     return refractive_index**2
 

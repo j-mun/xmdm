@@ -91,13 +91,13 @@ def _parser() -> argparse.ArgumentParser:
   return parser
 
 
-def _catalog(path: str) -> SQLiteCatalog:
+def _catalog(path:str) -> SQLiteCatalog:
   catalog = SQLiteCatalog(SQLiteRepository(path))
   catalog.check_database()
   return catalog
 
 
-def _database_command(args: argparse.Namespace) -> int:
+def _database_command(args:argparse.Namespace) -> int:
   if args.db_command == 'init':
     repository = initialize_database(args.db)
     if not args.empty:
@@ -129,7 +129,7 @@ def _database_command(args: argparse.Namespace) -> int:
   return 2
 
 
-def _admin_command(args: argparse.Namespace) -> int:
+def _admin_command(args:argparse.Namespace) -> int:
   catalog = _catalog(args.db)
   if args.token_command == 'create':
     expires_at = None
@@ -156,7 +156,7 @@ def _admin_command(args: argparse.Namespace) -> int:
   return 2
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def main(argv:Sequence[str] | None=None) -> int:
   parser = _parser()
   args = parser.parse_args(argv)
   if args.command is None:

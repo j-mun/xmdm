@@ -27,8 +27,8 @@ _C = 299792458.0
 _HBAR_EV = 6.582119569e-16
 
 
-def _convert_unit(f: Array, source: str, target: str) -> Array:
-  """Convert wavelength, frequency, wavenumber, or photon-energy coordinates."""
+def _convert_unit(f:Array, source:str, target:str) -> Array:
+  '''Convert wavelength, frequency, wavenumber, or photon-energy coordinates.'''
   f = jp.asarray(f)
   aliases = {'m': 'm', 'nm': 'nm', 'um': 'um', 'Hz': 'Hz', 'GHz': 'GHz',
              'THz': 'THz', 'cm-1': 'cm-1', 'eV': 'eV'}
@@ -60,8 +60,8 @@ def _convert_unit(f: Array, source: str, target: str) -> Array:
   return from_meters[target](to_meters[source](f))
 
 
-def _convert_parm(re: Array, im: Array, source: str, target: str) -> tuple[Array, Array]:
-  """Convert refractive index ``n``/``nk`` and permittivity ``e``/``eps``."""
+def _convert_parm(re:Array, im:Array, source:str, target:str) -> tuple[Array, Array]:
+  '''Convert refractive index ``n``/``nk`` and permittivity ``e``/``eps``.'''
   aliases = {'n': 'n', 'nk': 'n', 'e': 'e', 'eps': 'e'}
   if source not in aliases or target not in aliases:
     raise ValueError(f'unsupported material parameter conversion: {source!r} -> {target!r}')
@@ -78,10 +78,10 @@ def _convert_parm(re: Array, im: Array, source: str, target: str) -> tuple[Array
 
 @cache
 def _load_material_data(
-    file: str,
-    db: str | None,
+    file:str,
+    db:str | None,
   ):
-  """Load and validate tabulated data from its JSON database record."""
+  '''Load and validate tabulated data from its JSON database record.'''
   record, material_name = load_record(file, 'tabulated', db)
   f, real, imaginary, unit, kind = tabulated_arrays(record)
   return (
@@ -110,20 +110,20 @@ class Material(xser.SpecNode):
   _data = ()
   _meta = ('f', 're', 'im', 'unit', 'kind', 'name')
 
-  f: Array  # (static) frequency array
-  re: Array # (static) real part of material property
-  im: Array # (static) imaginary part of material property
-  unit: str # frequency unit
-  kind: str # material property {'n' or 'e'}
-  name: str # material name
+  f:Array   # (static) frequency array
+  re:Array  # (static) real part of material property
+  im:Array  # (static) imaginary part of material property
+  unit:str  # frequency unit
+  kind:str  # material property {'n' or 'e'}
+  name:str  # material name
 
   @classmethod
   def avail(
       cls,
-      name: str | None = None,
-      db: str | os.PathLike[str] | None = None,
+      name:str | None=None,
+      db:str | os.PathLike[str] | None=None,
   ) -> list[str]:
-    """List materials, or tabulated sources for ``name``."""
+    '''List materials, or tabulated sources for ``name``.'''
     if name is None:
       return available_model_materials('tabulated', db)
     return available_records(name, 'tabulated', db)
@@ -131,11 +131,11 @@ class Material(xser.SpecNode):
   @classmethod
   def from_db(
       cls,
-      file: str,
-      db: str | os.PathLike[str] | None = None,
-      unit: str | None = None,
-      kind: str | None = None,
-      verbose: bool = True,
+      file:str,
+      db:str | os.PathLike[str] | None=None,
+      unit:str | None=None,
+      kind:str | None=None,
+      verbose:bool=True,
   ) -> Material:
     '''
     Returns:
@@ -179,7 +179,7 @@ class Material(xser.SpecNode):
   def complex(c):
     return c.re + 1j*c.im
 
-  def interp(c, f: Array, unit:str='m', kind:str='n', 
+  def interp(c, f:Array, unit:str='m', kind:str='n', 
       interp:str='linear', extrap:bool=False
     ) -> Array:
     '''
@@ -226,16 +226,16 @@ class Material(xser.SpecNode):
       real, imaginary = _convert_parm(real, imaginary, c.kind, kind)
     return real + 1j * imaginary
 
-  def eps(c, f: Array, unit:str='m', interp:str='linear', extrap:bool=False) -> Array:
+  def eps(c, f:Array, unit:str='m', interp:str='linear', extrap:bool=False) -> Array:
     return c.interp(f, unit=unit, kind='e', interp=interp, extrap=extrap)
 
-  def n(c, f: Array, unit:str='m', interp:str='linear', extrap:bool=False) -> Array:
+  def n(c, f:Array, unit:str='m', interp:str='linear', extrap:bool=False) -> Array:
     return c.interp(f, unit=unit, kind='n', interp=interp, extrap=extrap)
 
-  def k(c, f: Array, unit:str='m', interp:str='linear', extrap:bool=False) -> Array:
+  def k(c, f:Array, unit:str='m', interp:str='linear', extrap:bool=False) -> Array:
     return jp.real(c.interp(f, unit=unit, kind='k', interp=interp, extrap=extrap))
 
-  def n2(c, f: Array, unit:str='m', interp:str='linear', extrap:bool=False) -> Array:
+  def n2(c, f:Array, unit:str='m', interp:str='linear', extrap:bool=False) -> Array:
     return jp.real(c.interp(f, unit=unit, kind='n2', interp=interp, extrap=extrap))
 
 __all__ = ['Material']

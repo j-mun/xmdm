@@ -15,14 +15,14 @@ from .paths import database_directory
 
 
 class MaterialNotFound(ValueError):
-  """No material matches a catalog lookup."""
+  '''No material matches a catalog lookup.'''
 
 
 class AmbiguousMaterial(ValueError):
-  """Multiple materials match a catalog lookup."""
+  '''Multiple materials match a catalog lookup.'''
 
 
-def _normalized(value: str) -> str:
+def _normalized(value:str) -> str:
   return ''.join(
     character
     for character in unicodedata.normalize('NFKD', value).casefold()
@@ -30,7 +30,7 @@ def _normalized(value: str) -> str:
   )
 
 
-def _read_json(path: Path) -> dict[str, Any]:
+def _read_json(path:Path) -> dict[str, Any]:
   if not path.is_file():
     raise ValueError(f'database file does not exist: {str(path)!r}')
   try:
@@ -45,7 +45,7 @@ def _read_json(path: Path) -> dict[str, Any]:
   return value
 
 
-def load_index(db: str | os.PathLike[str] | None = None) -> tuple[Path, dict[str, Any]]:
+def load_index(db:str | os.PathLike[str] | None=None) -> tuple[Path, dict[str, Any]]:
   root = database_directory(db)
   index_path = root / 'index.json'
   if not root.is_dir():
@@ -83,8 +83,8 @@ def load_index(db: str | os.PathLike[str] | None = None) -> tuple[Path, dict[str
 
 
 def _material_entry(
-    materials: dict[str, Any],
-    query: str,
+    materials:dict[str, Any],
+    query:str,
 ) -> tuple[str, dict[str, Any]]:
   normalized_query = _normalized(query)
   matches = [
@@ -109,15 +109,15 @@ def _material_entry(
 
 
 def available_materials(
-    db: str | os.PathLike[str] | None = None,
+    db:str | os.PathLike[str] | None=None,
 ) -> list[str]:
   _, index = load_index(db)
   return sorted(index['materials'], key=str.casefold)
 
 
 def available_model_materials(
-    model: str,
-    db: str | os.PathLike[str] | None = None,
+    model:str,
+    db:str | os.PathLike[str] | None=None,
 ) -> list[str]:
   _, index = load_index(db)
   return sorted(
@@ -136,9 +136,9 @@ def available_model_materials(
 
 
 def available_records(
-    material: str,
-    model: str,
-    db: str | os.PathLike[str] | None = None,
+    material:str,
+    model:str,
+    db:str | os.PathLike[str] | None=None,
 ) -> list[str]:
   _, index = load_index(db)
   try:
@@ -161,9 +161,9 @@ def available_records(
 
 
 def load_record(
-    query: str,
-    model: str,
-    db: str | os.PathLike[str] | None = None,
+    query:str,
+    model:str,
+    db:str | os.PathLike[str] | None=None,
 ) -> tuple[dict[str, Any], str]:
   root, index = load_index(db)
   parts = query.split('/', maxsplit=1)
@@ -222,7 +222,7 @@ def load_record(
 
 
 def tabulated_arrays(
-    record: dict[str, Any],
+    record:dict[str, Any],
 ) -> tuple[list[float], list[float], list[float], str, str]:
   data = record['data']
   unit = data.get('unit')

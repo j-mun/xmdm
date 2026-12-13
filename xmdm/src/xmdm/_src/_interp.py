@@ -8,7 +8,7 @@ def _query(x, xp, extrap):
 
 
 def linear(x, xp, fp, extrap=False):
-  """Linearly interpolate values sampled at sorted coordinates ``xp``."""
+  '''Linearly interpolate values sampled at sorted coordinates ``xp``.'''
   x = jp.asarray(x)
   xp = jp.asarray(xp)
   fp = jp.asarray(fp)
@@ -26,7 +26,7 @@ def linear(x, xp, fp, extrap=False):
 
 
 def cubic(x, xp, fp, extrap=False):
-  """Not-a-knot cubic-spline interpolation for one-dimensional samples."""
+  '''Not-a-knot cubic-spline interpolation for one-dimensional samples.'''
   x = jp.asarray(x)
   xp = jp.asarray(xp)
   fp = jp.asarray(fp)
