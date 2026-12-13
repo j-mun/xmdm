@@ -49,7 +49,7 @@ _MODEL_TYPES = {
 }
 
 
-def _normalized(value: str) -> str:
+def _normalized(value:str) -> str:
   return ''.join(
     character
     for character in unicodedata.normalize('NFKD', value).casefold()
@@ -57,14 +57,14 @@ def _normalized(value: str) -> str:
   )
 
 
-def _validate_pagination(limit: int, offset: int) -> None:
+def _validate_pagination(limit:int, offset:int) -> None:
   if not 1 <= limit <= MAX_PAGE_SIZE:
     raise InvalidQuery(f'limit must be in the range 1..{MAX_PAGE_SIZE}')
   if offset < 0:
     raise InvalidQuery('offset must be nonnegative')
 
 
-def _is_finite_number(value: object) -> bool:
+def _is_finite_number(value:object) -> bool:
   if isinstance(value, bool) or not isinstance(value, (int, float)):
     return False
   try:
@@ -74,13 +74,13 @@ def _is_finite_number(value: object) -> bool:
 
 
 class DatabaseService:
-  """Read a configured XMDM database without exposing filesystem access."""
+  '''Read a configured XMDM database without exposing filesystem access.'''
 
   def __init__(
       self,
-      db: str | os.PathLike[str] | None = None,
+      db:str | os.PathLike[str] | None=None,
       *,
-      backend: str | None = None,
+      backend:str | None=None,
   ):
     if backend not in (None, 'json', 'sqlite'):
       raise ValueError("backend must be 'json' or 'sqlite'")
@@ -131,7 +131,7 @@ class DatabaseService:
       ) from error
 
   def _resolve_material(
-      self, materials: dict[str, Any], query: str,
+      self, materials:dict[str, Any], query:str,
   ) -> tuple[str, dict[str, Any]]:
     normalized_query = _normalized(query)
     matches = [
@@ -152,11 +152,11 @@ class DatabaseService:
 
   def list_materials(
       self,
-      query: str = '',
-      limit: int = 100,
-      offset: int = 0,
-      physics: str | None = None,
-      model: str | None = None,
+      query:str='',
+      limit:int=100,
+      offset:int=0,
+      physics:str | None=None,
+      model:str | None=None,
   ) -> dict[str, Any]:
     _validate_pagination(limit, offset)
     if model is not None and model not in MODELS:
@@ -192,7 +192,7 @@ class DatabaseService:
       'offset': offset,
     }
 
-  def get_material(self, material_id: str) -> dict[str, Any]:
+  def get_material(self, material_id:str) -> dict[str, Any]:
     if self.catalog is not None:
       return self.catalog.get_material(material_id)
     canonical_id, entry = self._resolve_material(self._catalog(), material_id)
@@ -216,12 +216,12 @@ class DatabaseService:
 
   def list_records(
       self,
-      query: str = '',
-      model: str | None = None,
-      material_id: str | None = None,
-      limit: int = 100,
-      offset: int = 0,
-      physics: str | None = None,
+      query:str='',
+      model:str | None=None,
+      material_id:str | None=None,
+      limit:int=100,
+      offset:int=0,
+      physics:str | None=None,
   ) -> dict[str, Any]:
     _validate_pagination(limit, offset)
     if model is not None and model not in MODELS:
@@ -276,10 +276,10 @@ class DatabaseService:
 
   def get_record(
       self,
-      material_id: str,
-      record_name: str,
-      model: str | None = None,
-      physics: str | None = None,
+      material_id:str,
+      record_name:str,
+      model:str | None=None,
+      physics:str | None=None,
   ) -> dict[str, Any]:
     if self.catalog is not None:
       return self.catalog.get_record(material_id, record_name, model, physics)
@@ -316,13 +316,13 @@ class DatabaseService:
 
   def evaluate_record(
       self,
-      material_id: str,
-      record_name: str,
-      model: str,
-      coordinates: list[int | float],
-      unit: str,
-      parameter: str,
-      interpolation: str = 'linear',
+      material_id:str,
+      record_name:str,
+      model:str,
+      coordinates:list[int | float],
+      unit:str,
+      parameter:str,
+      interpolation:str='linear',
   ) -> dict[str, Any]:
     if self.catalog is not None:
       return self.catalog.evaluate_record(
@@ -425,35 +425,35 @@ class DatabaseService:
     return {'valid': not errors, 'checked': len(targets), 'errors': errors}
 
   def get_record_by_id(
-        self, record_id: str, revision: int | None = None,
+        self, record_id:str, revision:int | None=None,
   ) -> dict[str, Any]:
     if self.catalog is not None:
-        return self.catalog.get_record_by_id(record_id, revision)
+      return self.catalog.get_record_by_id(record_id, revision)
     if revision not in (None, 1):
-        raise RecordNotFound(f'revision {revision} for record {record_id!r} not found')
+      raise RecordNotFound(f'revision {revision} for record {record_id!r} not found')
     try:
-        canonical_id = str(uuid.UUID(record_id))
+      canonical_id = str(uuid.UUID(record_id))
     except (ValueError, AttributeError) as error:
-        raise InvalidQuery('record_id must be a UUID') from error
+      raise InvalidQuery('record_id must be a UUID') from error
     page = self.list_records(limit=MAX_PAGE_SIZE)
     references = page['items']
     offset = len(references)
     while offset < page['total']:
-        next_page = self.list_records(limit=MAX_PAGE_SIZE, offset=offset)
-        references.extend(next_page['items'])
-        offset += len(next_page['items'])
+      next_page = self.list_records(limit=MAX_PAGE_SIZE, offset=offset)
+      references.extend(next_page['items'])
+      offset += len(next_page['items'])
     for reference in references:
-        if reference['id'] == canonical_id:
-          return self.get_record(
-            reference['material_id'], reference['name'], reference['model'],
-          )
+      if reference['id'] == canonical_id:
+        return self.get_record(
+          reference['material_id'], reference['name'], reference['model'],
+        )
     raise RecordNotFound(f'record {canonical_id!r} not found')
 
   def get_record_envelope(
-        self, record_id: str, revision: int | None = None,
+        self, record_id:str, revision:int | None=None,
   ) -> dict[str, Any]:
     if self.catalog is not None:
-        return self.catalog.get_record_envelope(record_id, revision)
+      return self.catalog.get_record_envelope(record_id, revision)
     record = self.get_record_by_id(record_id, revision)
     digest = hashlib.sha256(json.dumps(
         record, sort_keys=True, ensure_ascii=False, allow_nan=False,
@@ -468,10 +468,10 @@ class DatabaseService:
     }
 
   def get_provenance(
-        self, record_id: str, revision: int | None = None,
+        self, record_id:str, revision:int | None=None,
   ) -> dict[str, Any]:
     if self.catalog is not None:
-        return self.catalog.get_provenance(record_id, revision)
+      return self.catalog.get_provenance(record_id, revision)
     envelope = self.get_record_envelope(record_id, revision)
     return {
         'record_id': envelope['record']['id'],
@@ -481,9 +481,9 @@ class DatabaseService:
         'derivation': None,
     }
 
-  def get_revisions(self, record_id: str) -> list[dict[str, Any]]:
+  def get_revisions(self, record_id:str) -> list[dict[str, Any]]:
     if self.catalog is not None:
-        return self.catalog.get_revisions(record_id)
+      return self.catalog.get_revisions(record_id)
     envelope = self.get_record_envelope(record_id)
     record = envelope['record']
     return [{
@@ -497,50 +497,50 @@ class DatabaseService:
 
   def evaluate_record_by_id(
         self,
-        record_id: str,
-        coordinates: list[int | float],
-        unit: str,
-        parameter: str,
-        interpolation: str = 'linear',
-        revision: int | None = None,
+        record_id:str,
+        coordinates:list[int | float],
+        unit:str,
+        parameter:str,
+        interpolation:str='linear',
+        revision:int | None=None,
   ) -> dict[str, Any]:
     if self.catalog is not None:
-        return self.catalog.evaluate_record_by_id(
-          record_id, coordinates, unit, parameter, interpolation, revision,
-        )
+      return self.catalog.evaluate_record_by_id(
+        record_id, coordinates, unit, parameter, interpolation, revision,
+      )
     record = self.get_record_by_id(record_id, revision)
     page = self.list_records(limit=MAX_PAGE_SIZE)
     references = page['items']
     offset = len(references)
     while offset < page['total']:
-        next_page = self.list_records(limit=MAX_PAGE_SIZE, offset=offset)
-        references.extend(next_page['items'])
-        offset += len(next_page['items'])
+      next_page = self.list_records(limit=MAX_PAGE_SIZE, offset=offset)
+      references.extend(next_page['items'])
+      offset += len(next_page['items'])
     for reference in references:
-        if reference['id'] == record['id']:
-          result = self.evaluate_record(
-            reference['material_id'], record['name'], record['model'],
-            coordinates, unit, parameter, interpolation,
-          )
-          result.pop('material_id')
-          return {**result, 'record_id': record['id'], 'revision': 1}
+      if reference['id'] == record['id']:
+        result = self.evaluate_record(
+          reference['material_id'], record['name'], record['model'],
+          coordinates, unit, parameter, interpolation,
+        )
+        result.pop('material_id')
+        return {**result, 'record_id': record['id'], 'revision': 1}
     raise RecordNotFound(f'record {record_id!r} not found')
 
   def resample_record(
         self,
-        record_id: str,
-        coordinates: list[int | float],
-        unit: str,
-        parameter: str,
-        interpolation: str = 'linear',
-        range_policy: str = 'clip',
-        revision: int | None = None,
+        record_id:str,
+        coordinates:list[int | float],
+        unit:str,
+        parameter:str,
+        interpolation:str='linear',
+        range_policy:str='clip',
+        revision:int | None=None,
   ) -> dict[str, Any]:
     if self.catalog is not None:
-        return self.catalog.resample_record(
-          record_id, coordinates, unit, parameter, interpolation,
-          range_policy, revision,
-        )
+      return self.catalog.resample_record(
+        record_id, coordinates, unit, parameter, interpolation,
+        range_policy, revision,
+      )
     envelope = self.get_record_envelope(record_id, revision)
     source = envelope['record']
     from ..db.catalog import (
@@ -591,28 +591,28 @@ class DatabaseService:
     }
 
   def validate_record(
-        self, record_id: str, revision: int | None = None,
+        self, record_id:str, revision:int | None=None,
   ) -> dict[str, Any]:
     if self.catalog is not None:
-        return self.catalog.validate_record(record_id, revision)
+      return self.catalog.validate_record(record_id, revision)
     record = self.get_record_by_id(record_id, revision)
     try:
-        validate_record_data(record)
-        json.dumps(record, allow_nan=False)
+      validate_record_data(record)
+      json.dumps(record, allow_nan=False)
     except (KeyError, TypeError, ValueError, OverflowError) as error:
-        return {'valid': False, 'errors': [str(error)], 'warnings': []}
+      return {'valid': False, 'errors': [str(error)], 'warnings': []}
     return {'valid': True, 'errors': [], 'warnings': []}
 
   def create_record(
         self,
-        material_id: str,
-        payload: dict[str, Any],
+        material_id:str,
+        payload:dict[str, Any],
         *,
-        derivation: dict[str, Any] | None = None,
-        actor_token_id: str | None = None,
+        derivation:dict[str, Any] | None=None,
+        actor_token_id:str | None=None,
   ) -> dict[str, Any]:
     if self.catalog is None:
-        raise InvalidQuery('record mutations require a SQLite database')
+      raise InvalidQuery('record mutations require a SQLite database')
     return self.catalog.create_record(
         material_id, payload, derivation=derivation,
         actor_token_id=actor_token_id,
@@ -620,15 +620,15 @@ class DatabaseService:
 
   def replace_record(
         self,
-        record_id: str,
-        payload: dict[str, Any],
-        expected_revision: int,
+        record_id:str,
+        payload:dict[str, Any],
+        expected_revision:int,
         *,
-        derivation: dict[str, Any] | None = None,
-        actor_token_id: str | None = None,
+        derivation:dict[str, Any] | None=None,
+        actor_token_id:str | None=None,
   ) -> dict[str, Any]:
     if self.catalog is None:
-        raise InvalidQuery('record mutations require a SQLite database')
+      raise InvalidQuery('record mutations require a SQLite database')
     return self.catalog.replace_record(
         record_id, payload, expected_revision,
         derivation=derivation, actor_token_id=actor_token_id,
@@ -636,14 +636,14 @@ class DatabaseService:
 
   def stage_submission(
       self,
-      material_id: str | None,
-      payload: dict[str, Any],
+      material_id:str | None,
+      payload:dict[str, Any],
       *,
-      actor_token_id: str,
-      material_name: str | None = None,
-      derivation: dict[str, Any] | None = None,
-      target_record_id: str | None = None,
-      expected_revision: int | None = None,
+      actor_token_id:str,
+      material_name:str | None=None,
+      derivation:dict[str, Any] | None=None,
+      target_record_id:str | None=None,
+      expected_revision:int | None=None,
    ) -> dict[str, Any]:
     if self.catalog is None:
       raise InvalidQuery('record uploads require a SQLite database')
@@ -655,21 +655,21 @@ class DatabaseService:
     )
 
   def list_submissions(
-      self, status: str = 'pending', limit: int = 100,
+      self, status:str='pending', limit:int=100,
    ) -> list[dict[str, Any]]:
     if self.catalog is None:
       raise InvalidQuery('submission review requires a SQLite database')
     return self.catalog.list_submissions(status, limit)
 
   def list_admin_records(
-      self, query: str = '', limit: int = 100,
+      self, query:str='', limit:int=100,
    ) -> list[dict[str, Any]]:
     if self.catalog is None:
       raise InvalidQuery('record administration requires a SQLite database')
     return self.catalog.list_admin_records(query, limit)
 
   def soft_delete_record(
-      self, record_id: str, *, actor_token_id: str,
+      self, record_id:str, *, actor_token_id:str,
    ) -> dict[str, Any]:
     if self.catalog is None:
       raise InvalidQuery('record administration requires a SQLite database')
@@ -678,7 +678,7 @@ class DatabaseService:
     )
 
   def restore_record(
-      self, record_id: str, *, actor_token_id: str,
+      self, record_id:str, *, actor_token_id:str,
    ) -> dict[str, Any]:
     if self.catalog is None:
       raise InvalidQuery('record administration requires a SQLite database')
@@ -688,11 +688,11 @@ class DatabaseService:
 
   def review_submission(
       self,
-      submission_id: str,
-      decision: str,
+      submission_id:str,
+      decision:str,
       *,
-      actor_token_id: str,
-      note: str | None = None,
+      actor_token_id:str,
+      note:str | None=None,
    ) -> dict[str, Any]:
     if self.catalog is None:
       raise InvalidQuery('submission review requires a SQLite database')
@@ -700,54 +700,54 @@ class DatabaseService:
       submission_id, decision, actor_token_id=actor_token_id, note=note,
     )
 
-  def authenticate_token(self, token: str) -> dict[str, Any] | None:
+  def authenticate_token(self, token:str) -> dict[str, Any] | None:
     if self.catalog is None:
-        return None
+      return None
     return self.catalog.authenticate_token(token)
 
   def create_token(
-        self, name: str, scopes: list[str], expires_at: str | None = None,
-        *, actor_token_id: str | None = None,
+        self, name:str, scopes:list[str], expires_at:str | None=None,
+        *, actor_token_id:str | None=None,
   ) -> dict[str, Any]:
     if self.catalog is None:
-        raise InvalidQuery('token administration requires a SQLite database')
+      raise InvalidQuery('token administration requires a SQLite database')
     return self.catalog.create_token(
       name, scopes, expires_at, actor_token_id=actor_token_id,
     )
 
   def list_tokens(self) -> list[dict[str, Any]]:
     if self.catalog is None:
-        raise InvalidQuery('token administration requires a SQLite database')
+      raise InvalidQuery('token administration requires a SQLite database')
     return self.catalog.list_tokens()
 
-  def list_audit_events(self, limit: int = 100) -> list[dict[str, Any]]:
+  def list_audit_events(self, limit:int=100) -> list[dict[str, Any]]:
     if self.catalog is None:
       raise InvalidQuery('audit log requires a SQLite database')
     return self.catalog.list_audit_events(limit)
 
   def revoke_token(
-      self, token_id: str, *, actor_token_id: str | None = None,
+      self, token_id:str, *, actor_token_id:str | None=None,
   ) -> None:
     if self.catalog is None:
-        raise InvalidQuery('token administration requires a SQLite database')
+      raise InvalidQuery('token administration requires a SQLite database')
     self.catalog.revoke_token(token_id, actor_token_id=actor_token_id)
 
   def export_record(
-        self, record_id: str, revision: int | None, format_name: str,
+        self, record_id:str, revision:int | None, format_name:str,
   ) -> tuple[str, str]:
     if self.catalog is not None:
-        return self.catalog.export_record(record_id, revision, format_name)
+      return self.catalog.export_record(record_id, revision, format_name)
     record = self.get_record_by_id(record_id, revision)
     if format_name in ('json', 'yaml'):
-        return json.dumps(
-          record, indent=2, ensure_ascii=False, allow_nan=False,
-        ) + '\n', (
-          'application/json' if format_name == 'json' else 'application/yaml'
-        )
+      return json.dumps(
+        record, indent=2, ensure_ascii=False, allow_nan=False,
+      ) + '\n', (
+        'application/json' if format_name == 'json' else 'application/yaml'
+      )
     if format_name != 'csv':
-        raise InvalidQuery(f'unsupported export format: {format_name!r}')
+      raise InvalidQuery(f'unsupported export format: {format_name!r}')
     if record['model'] != 'tabulated':
-        raise InvalidQuery('CSV export is only available for tabulated records')
+      raise InvalidQuery('CSV export is only available for tabulated records')
     import csv
     import io
     output = io.StringIO(newline='')

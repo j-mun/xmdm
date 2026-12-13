@@ -280,10 +280,10 @@ _MIGRATIONS = {
 
 
 class DatabaseSchemaError(RuntimeError):
-  """The SQLite file is not a supported XMDM server database."""
+  '''The SQLite file is not a supported XMDM server database.'''
 
 
-def _validate_timeout(timeout: float) -> None:
+def _validate_timeout(timeout:float) -> None:
   if (
     isinstance(timeout, bool)
     or not isinstance(timeout, (int, float))
@@ -296,13 +296,13 @@ def _validate_timeout(timeout: float) -> None:
 
 
 class SQLiteRepository:
-  """Open an existing SQLite database without creating or migrating it."""
+  '''Open an existing SQLite database without creating or migrating it.'''
 
   def __init__(
       self,
-      path: str | Path,
+      path:str | Path,
       *,
-      timeout: float = DEFAULT_BUSY_TIMEOUT,
+      timeout:float=DEFAULT_BUSY_TIMEOUT,
   ):
     _validate_timeout(timeout)
     self.path = Path(path).expanduser()
@@ -310,7 +310,7 @@ class SQLiteRepository:
 
   @contextmanager
   def connection(self) -> Generator[sqlite3.Connection, None, None]:
-    """Yield a connection with foreign-key enforcement enabled."""
+    '''Yield a connection with foreign-key enforcement enabled.'''
     if not self.path.is_file():
       raise FileNotFoundError(f'SQLite database does not exist: {self.path}')
 
@@ -331,7 +331,7 @@ class SQLiteRepository:
 
   @contextmanager
   def transaction(self) -> Generator[sqlite3.Connection, None, None]:
-    """Run a bounded write transaction and roll it back if it fails."""
+    '''Run a bounded write transaction and roll it back if it fails.'''
     with self.connection() as connection:
       connection.execute('BEGIN IMMEDIATE')
       try:
@@ -342,7 +342,7 @@ class SQLiteRepository:
         raise
 
 
-def _table_names(connection: sqlite3.Connection) -> set[str]:
+def _table_names(connection:sqlite3.Connection) -> set[str]:
   return {
     row['name']
     for row in connection.execute(
@@ -352,7 +352,7 @@ def _table_names(connection: sqlite3.Connection) -> set[str]:
   }
 
 
-def _migrate_connection(connection: sqlite3.Connection) -> None:
+def _migrate_connection(connection:sqlite3.Connection) -> None:
   connection.execute('BEGIN IMMEDIATE')
   tables = _table_names(connection)
 
@@ -402,11 +402,11 @@ def _migrate_connection(connection: sqlite3.Connection) -> None:
 
 
 def initialize_database(
-    path: str | Path,
+    path:str | Path,
     *,
-    timeout: float = DEFAULT_BUSY_TIMEOUT,
+    timeout:float=DEFAULT_BUSY_TIMEOUT,
 ) -> SQLiteRepository:
-  """Create and initialize a new SQLite file; never overwrite an existing one."""
+  '''Create and initialize a new SQLite file; never overwrite an existing one.'''
   _validate_timeout(timeout)
   database_path = Path(path).expanduser()
   with database_path.open('xb'):
@@ -424,11 +424,11 @@ def initialize_database(
 
 
 def migrate_database(
-    path: str | Path,
+    path:str | Path,
     *,
-    timeout: float = DEFAULT_BUSY_TIMEOUT,
+    timeout:float=DEFAULT_BUSY_TIMEOUT,
 ) -> SQLiteRepository:
-  """Apply pending migrations to an existing SQLite file."""
+  '''Apply pending migrations to an existing SQLite file.'''
   repository = SQLiteRepository(path, timeout=timeout)
   with repository.connection() as connection:
     _migrate_connection(connection)
