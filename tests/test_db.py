@@ -75,12 +75,12 @@ def test_migration_preserves_version_four_pending_submissions(tmp_path):
       connection.execute('INSERT INTO schema_migrations VALUES (?, ?)', (version, 'before'))
     connection.execute("INSERT INTO materials VALUES ('Example', 'Example', 'example', 'example', 'before')")
     connection.execute(
-      "INSERT INTO api_tokens (token_id, token_hash, name, scopes_json, created_at) "
+      'INSERT INTO api_tokens (token_id, token_hash, name, scopes_json, created_at) '
       "VALUES ('writer', ?, 'writer', '[]', 'before')", ('a' * 64,),
     )
     connection.execute(
-      "INSERT INTO pending_submissions "
-      "(submission_id, material_id, payload_json, submitted_by_token_id, submitted_at) "
+      'INSERT INTO pending_submissions '
+      '(submission_id, material_id, payload_json, submitted_by_token_id, submitted_at) '
       "VALUES ('submission', 'Example', '{}', 'writer', 'before')",
     )
   repository = migrate_database(path)

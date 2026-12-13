@@ -218,12 +218,12 @@ def run(db:str | None=None, backend:str | None=None) -> None:
 class AuthorizationContextMiddleware:
   '''Make each Streamable HTTP request's bearer header available to tools.'''
 
-  def __init__(self, app):
-    self.app = app
+  def __init__(c, app):
+    c.app = app
 
-  async def __call__(self, scope, receive, send):
+  async def __call__(c, scope, receive, send):
     if scope['type'] != 'http':
-      await self.app(scope, receive, send)
+      await c.app(scope, receive, send)
       return
     authorization = next(
       (
@@ -235,6 +235,6 @@ class AuthorizationContextMiddleware:
     )
     token = HTTP_MCP_AUTHORIZATION.set(authorization)
     try:
-      await self.app(scope, receive, send)
+      await c.app(scope, receive, send)
     finally:
       HTTP_MCP_AUTHORIZATION.reset(token)
