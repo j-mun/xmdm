@@ -15,7 +15,7 @@ MAX_BUSY_TIMEOUT = 30.0
 
 _MIGRATIONS = {
   1: (
-    """
+    '''
     CREATE TABLE materials (
       id TEXT PRIMARY KEY CHECK (length(trim(id)) > 0),
       name TEXT NOT NULL CHECK (length(trim(name)) > 0),
@@ -25,8 +25,8 @@ _MIGRATIONS = {
         CHECK (length(trim(normalized_name)) > 0),
       created_at TEXT NOT NULL CHECK (length(trim(created_at)) > 0)
     )
-    """,
-    """
+    ''',
+    '''
     CREATE TABLE material_aliases (
       material_id TEXT NOT NULL REFERENCES materials(id),
       alias TEXT NOT NULL CHECK (length(trim(alias)) > 0),
@@ -34,8 +34,8 @@ _MIGRATIONS = {
         CHECK (length(trim(normalized_alias)) > 0),
       PRIMARY KEY (material_id, normalized_alias)
     )
-    """,
-    """
+    ''',
+    '''
     CREATE TABLE records (
       id TEXT PRIMARY KEY CHECK (length(trim(id)) > 0),
       material_id TEXT NOT NULL REFERENCES materials(id),
@@ -45,7 +45,7 @@ _MIGRATIONS = {
         REFERENCES record_revisions(record_id, revision)
         DEFERRABLE INITIALLY DEFERRED
     )
-    """,
+    ''',
     """
     CREATE TABLE record_revisions (
       record_id TEXT NOT NULL REFERENCES records(id),
@@ -84,7 +84,7 @@ _MIGRATIONS = {
         REFERENCES record_revisions(record_id, revision)
     )
     """,
-    """
+    '''
     CREATE TABLE import_records (
       import_key TEXT PRIMARY KEY CHECK (length(trim(import_key)) > 0),
       source_record_id TEXT NOT NULL
@@ -94,7 +94,7 @@ _MIGRATIONS = {
       record_id TEXT NOT NULL REFERENCES records(id),
       source_sha256 TEXT NOT NULL CHECK (length(source_sha256) = 64)
     )
-    """,
+    ''',
     'CREATE INDEX materials_normalized_name_idx '
     'ON materials(normalized_name)',
     'CREATE INDEX material_aliases_normalized_alias_idx '
@@ -260,7 +260,7 @@ _MIGRATIONS = {
       )
     )
     """,
-    """
+    '''
     INSERT INTO pending_submissions (
       submission_id, material_id, target_record_id, expected_revision,
       payload_json, derivation_json, submitted_by_token_id, submitted_at,
@@ -271,7 +271,7 @@ _MIGRATIONS = {
       payload_json, derivation_json, submitted_by_token_id, submitted_at,
       status, reviewed_by_token_id, reviewed_at, review_note,
       accepted_record_id, accepted_revision FROM old_pending_submissions
-    """,
+    ''',
     'DROP TABLE old_pending_submissions',
     'CREATE INDEX pending_submissions_status_idx '
     'ON pending_submissions(status, submitted_at)',
@@ -299,40 +299,40 @@ class SQLiteRepository:
   '''Open an existing SQLite database without creating or migrating it.'''
 
   def __init__(
-      self,
+      c,
       path:str | Path,
       *,
       timeout:float=DEFAULT_BUSY_TIMEOUT,
   ):
     _validate_timeout(timeout)
-    self.path = Path(path).expanduser()
-    self.timeout = float(timeout)
+    c.path = Path(path).expanduser()
+    c.timeout = float(timeout)
 
   @contextmanager
-  def connection(self) -> Generator[sqlite3.Connection, None, None]:
+  def connection(c) -> Generator[sqlite3.Connection, None, None]:
     '''Yield a connection with foreign-key enforcement enabled.'''
-    if not self.path.is_file():
-      raise FileNotFoundError(f'SQLite database does not exist: {self.path}')
+    if not c.path.is_file():
+      raise FileNotFoundError(f'SQLite database does not exist: {c.path}')
 
-    uri = f'{self.path.resolve().as_uri()}?mode=rw'
+    uri = f'{c.path.resolve().as_uri()}?mode=rw'
     connection = sqlite3.connect(
       uri,
       uri=True,
-      timeout=self.timeout,
+      timeout=c.timeout,
       isolation_level=None,
     )
     try:
       connection.row_factory = sqlite3.Row
       connection.execute('PRAGMA foreign_keys = ON')
-      connection.execute(f'PRAGMA busy_timeout = {int(self.timeout * 1000)}')
+      connection.execute(f'PRAGMA busy_timeout = {int(c.timeout * 1000)}')
       yield connection
     finally:
       connection.close()
 
   @contextmanager
-  def transaction(self) -> Generator[sqlite3.Connection, None, None]:
+  def transaction(c) -> Generator[sqlite3.Connection, None, None]:
     '''Run a bounded write transaction and roll it back if it fails.'''
-    with self.connection() as connection:
+    with c.connection() as connection:
       connection.execute('BEGIN IMMEDIATE')
       try:
         yield connection
@@ -346,7 +346,7 @@ def _table_names(connection:sqlite3.Connection) -> set[str]:
   return {
     row['name']
     for row in connection.execute(
-      "SELECT name FROM sqlite_master "
+      'SELECT name FROM sqlite_master '
       "WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
     )
   }
@@ -362,12 +362,12 @@ def _migrate_connection(connection:sqlite3.Connection) -> None:
         'SQLite file contains tables but no XMDM migration history',
       )
     connection.execute(
-      """
+      '''
       CREATE TABLE schema_migrations (
         version INTEGER PRIMARY KEY CHECK (version >= 1),
         applied_at TEXT NOT NULL CHECK (length(trim(applied_at)) > 0)
       )
-      """,
+      ''',
     )
     current_version = 0
   else:

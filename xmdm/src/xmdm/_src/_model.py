@@ -110,14 +110,14 @@ class Drude(xser.SpecNode):
       ref=ref,
     )
 
-  def eps(self, frequency:Array, unit:str='eV') -> Array:
+  def eps(c, frequency:Array, unit:str='eV') -> Array:
     energy = _energy_eV(frequency, unit)
-    return self.eps_inf - self.omega_p**2 / (
-      energy**2 + 1j * self.gamma * energy
+    return c.eps_inf - c.omega_p**2 / (
+      energy**2 + 1j * c.gamma * energy
     )
 
-  def n(self, frequency:Array, unit:str='eV') -> Array:
-    return jp.sqrt(self.eps(frequency, unit) + 0j)
+  def n(c, frequency:Array, unit:str='eV') -> Array:
+    return jp.sqrt(c.eps(frequency, unit) + 0j)
 
 
 class Lorentz(xser.SpecNode):
@@ -195,18 +195,18 @@ class Lorentz(xser.SpecNode):
       ref=ref,
     )
 
-  def eps(self, frequency:Array, unit:str='eV') -> Array:
+  def eps(c, frequency:Array, unit:str='eV') -> Array:
     energy = _energy_eV(frequency, unit)
     denominator = (
-      self.omega_0**2 - energy[..., None]**2
-      - 1j * self.gamma * energy[..., None]
+      c.omega_0**2 - energy[..., None]**2
+      - 1j * c.gamma * energy[..., None]
     )
-    return self.eps_inf + jp.sum(
-      self.f * self.omega_p**2 / denominator, axis=-1
+    return c.eps_inf + jp.sum(
+      c.f * c.omega_p**2 / denominator, axis=-1
     )
 
-  def n(self, frequency:Array, unit:str='eV') -> Array:
-    return jp.sqrt(self.eps(frequency, unit) + 0j)
+  def n(c, frequency:Array, unit:str='eV') -> Array:
+    return jp.sqrt(c.eps(frequency, unit) + 0j)
 
 
 class Sellmeier(xser.SpecNode):
@@ -255,16 +255,16 @@ class Sellmeier(xser.SpecNode):
       raise ValueError(f'unsupported Sellmeier wavelength unit: {unit!r}')
     return cls(B=jp.asarray(B), C=jp.asarray(C), unit=unit)
 
-  def eps(self, frequency:Array, unit:str='um') -> Array:
-    wavelength = _convert_unit(frequency, unit, self.unit)
+  def eps(c, frequency:Array, unit:str='um') -> Array:
+    wavelength = _convert_unit(frequency, unit, c.unit)
     wavelength_squared = wavelength[..., None] ** 2
     return 1 + jp.sum(
-      self.B * wavelength_squared / (wavelength_squared - self.C),
+      c.B * wavelength_squared / (wavelength_squared - c.C),
       axis=-1,
     )
 
-  def n(self, frequency:Array, unit:str='um') -> Array:
-    return jp.sqrt(self.eps(frequency, unit) + 0j)
+  def n(c, frequency:Array, unit:str='um') -> Array:
+    return jp.sqrt(c.eps(frequency, unit) + 0j)
 
 
 class Cauchy(xser.SpecNode):
@@ -318,13 +318,13 @@ class Cauchy(xser.SpecNode):
       unit=unit,
     )
 
-  def n(self, frequency:Array, unit:str='um') -> Array:
-    wavelength = _convert_unit(frequency, unit, self.unit)
+  def n(c, frequency:Array, unit:str='um') -> Array:
+    wavelength = _convert_unit(frequency, unit, c.unit)
     wavelength_squared = wavelength**2
-    return self.A + self.B / wavelength_squared + self.C / wavelength_squared**2
+    return c.A + c.B / wavelength_squared + c.C / wavelength_squared**2
 
-  def eps(self, frequency:Array, unit:str='um') -> Array:
-    refractive_index = self.n(frequency, unit)
+  def eps(c, frequency:Array, unit:str='um') -> Array:
+    refractive_index = c.n(frequency, unit)
     return refractive_index**2
 
 
@@ -416,11 +416,11 @@ class RefractiveIndexFormula(xser.SpecNode):
       ref=ref,
     )
 
-  def n(self, frequency:Array, unit:str='um') -> Array:
-    wavelength = _convert_unit(frequency, unit, self.unit)
+  def n(c, frequency:Array, unit:str='um') -> Array:
+    wavelength = _convert_unit(frequency, unit, c.unit)
     wavelength_squared = wavelength**2
-    coefficients = self.coefficients
-    formula = self.formula
+    coefficients = c.coefficients
+    formula = c.formula
 
     if formula in (1, 2):
       if coefficients.size < 3 or coefficients.size % 2 == 0:
@@ -527,8 +527,8 @@ class RefractiveIndexFormula(xser.SpecNode):
 
     raise ValueError(f'unsupported RefractiveIndex.INFO formula: {formula}')
 
-  def eps(self, frequency:Array, unit:str='um') -> Array:
-    refractive_index = self.n(frequency, unit)
+  def eps(c, frequency:Array, unit:str='um') -> Array:
+    refractive_index = c.n(frequency, unit)
     return refractive_index**2
 
 

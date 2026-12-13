@@ -89,6 +89,10 @@ Each distribution follows the same layout:
 
 Update the relevant docs when behavior, schemas or endpoints change.
 
+## Code style
+
+Python code follows [docs/STYLE.md](docs/STYLE.md).
+
 ## Untracked folders
 
 `thirdparty/` holds third-party libraries for reference and benchmarking. `devel/` (in

@@ -322,12 +322,12 @@ def _range_warnings(
 class SQLiteCatalog:
   '''Service-facing operations for an initialized SQLite database.'''
 
-  def __init__(self, repository:SQLiteRepository):
-    self.repository = repository
+  def __init__(c, repository:SQLiteRepository):
+    c.repository = repository
 
   @_database_errors
-  def check_database(self) -> None:
-    with self.repository.connection() as connection:
+  def check_database(c) -> None:
+    with c.repository.connection() as connection:
       version = connection.execute(
         'SELECT max(version) AS version FROM schema_migrations',
       ).fetchone()['version']
@@ -337,25 +337,25 @@ class SQLiteCatalog:
         raise ValueError('SQLite database integrity check failed')
 
   def _material_matches(
-      self, connection:sqlite3.Connection, query:str,
+      c, connection:sqlite3.Connection, query:str,
   ) -> list[sqlite3.Row]:
     needle = _normalized(query)
     return connection.execute(
-      """
+      '''
       SELECT DISTINCT m.*
       FROM materials AS m
       LEFT JOIN material_aliases AS a ON a.material_id = m.id
       WHERE m.normalized_id = ? OR m.normalized_name = ?
          OR a.normalized_alias = ?
       ORDER BY m.id COLLATE NOCASE
-      """,
+      ''',
       (needle, needle, needle),
     ).fetchall()
 
   def _resolve_material(
-      self, connection:sqlite3.Connection, query:str,
+      c, connection:sqlite3.Connection, query:str,
   ) -> sqlite3.Row:
-    matches = self._material_matches(connection, query)
+    matches = c._material_matches(connection, query)
     if not matches:
       raise RecordNotFound(f'material {query!r} not found')
     if len(matches) > 1:
@@ -363,10 +363,10 @@ class SQLiteCatalog:
     return matches[0]
 
   def _current_records(
-      self, connection:sqlite3.Connection,
+      c, connection:sqlite3.Connection,
   ) -> list[sqlite3.Row]:
     return connection.execute(
-      """
+      '''
       SELECT r.id AS record_id, r.material_id, r.current_revision,
              m.name AS material_name, rv.name, rv.normalized_name,
              rv.physics, rv.model, rv.schema_version, rv.data_json,
@@ -376,12 +376,12 @@ class SQLiteCatalog:
       JOIN record_revisions AS rv
         ON rv.record_id = r.id AND rv.revision = r.current_revision
       WHERE r.deleted_at IS NULL
-      """,
+      ''',
     ).fetchall()
 
   @_database_errors
-  def material_catalog(self) -> dict[str, Any]:
-    with self.repository.connection() as connection:
+  def material_catalog(c) -> dict[str, Any]:
+    with c.repository.connection() as connection:
       materials = connection.execute(
         'SELECT id, name FROM materials ORDER BY id COLLATE NOCASE',
       ).fetchall()
@@ -397,7 +397,7 @@ class SQLiteCatalog:
           'aliases': [row['alias'] for row in aliases],
           'records': [],
         }
-      for record in self._current_records(connection):
+      for record in c._current_records(connection):
         entries[record['material_id']]['records'].append({
           'id': record['record_id'],
           'name': record['name'],
@@ -409,7 +409,7 @@ class SQLiteCatalog:
 
   @_database_errors
   def list_materials(
-      self,
+      c,
       query:str='',
       limit:int=100,
       offset:int=0,
@@ -417,8 +417,8 @@ class SQLiteCatalog:
       model:str | None=None,
   ) -> dict[str, Any]:
     needle = _normalized(query)
-    with self.repository.connection() as connection:
-      records = self._current_records(connection)
+    with c.repository.connection() as connection:
+      records = c._current_records(connection)
       materials = connection.execute(
         'SELECT id, name FROM materials ORDER BY id COLLATE NOCASE',
       ).fetchall()
@@ -456,9 +456,9 @@ class SQLiteCatalog:
     }
 
   @_database_errors
-  def get_material(self, material_id:str) -> dict[str, Any]:
-    with self.repository.connection() as connection:
-      material = self._resolve_material(connection, material_id)
+  def get_material(c, material_id:str) -> dict[str, Any]:
+    with c.repository.connection() as connection:
+      material = c._resolve_material(connection, material_id)
       aliases = [
         row['alias']
         for row in connection.execute(
@@ -489,7 +489,7 @@ class SQLiteCatalog:
 
   @_database_errors
   def list_records(
-      self,
+      c,
       query:str='',
       model:str | None=None,
       material_id:str | None=None,
@@ -498,12 +498,12 @@ class SQLiteCatalog:
       physics:str | None=None,
   ) -> dict[str, Any]:
     needle = _normalized(query)
-    with self.repository.connection() as connection:
+    with c.repository.connection() as connection:
       material = (
-        self._resolve_material(connection, material_id)
+        c._resolve_material(connection, material_id)
         if material_id is not None else None
       )
-      records = self._current_records(connection)
+      records = c._current_records(connection)
       materials = {
         row['id']: row['name']
         for row in connection.execute('SELECT id, name FROM materials')
@@ -554,14 +554,14 @@ class SQLiteCatalog:
 
   @_database_errors
   def list_admin_records(
-      self, query:str='', limit:int=100,
+      c, query:str='', limit:int=100,
   ) -> list[dict[str, Any]]:
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
       raise InvalidQuery('record limit must be in the range 1..1000')
     needle = _normalized(query)
-    with self.repository.connection() as connection:
+    with c.repository.connection() as connection:
       rows = connection.execute(
-        """
+        '''
         SELECT r.id, r.material_id, r.current_revision, r.created_at,
                r.deleted_at, m.name AS material_name, rv.name, rv.model,
                rv.physics, rv.metadata_json
@@ -570,7 +570,7 @@ class SQLiteCatalog:
         JOIN record_revisions AS rv
           ON rv.record_id = r.id AND rv.revision = r.current_revision
         ORDER BY r.deleted_at IS NOT NULL, rv.normalized_name, r.id
-        """,
+        ''',
       ).fetchall()
     items = []
     for row in rows:
@@ -597,14 +597,14 @@ class SQLiteCatalog:
 
   @_database_errors
   def soft_delete_record(
-      self, record_id:str, *, actor_token_id:str,
+      c, record_id:str, *, actor_token_id:str,
   ) -> dict[str, Any]:
     try:
       canonical_id = str(uuid.UUID(record_id))
     except (ValueError, AttributeError) as error:
       raise InvalidQuery('record_id must be a UUID') from error
     deleted_at = _utc_now()
-    with self.repository.transaction() as connection:
+    with c.repository.transaction() as connection:
       record = connection.execute(
         'SELECT deleted_at FROM records WHERE id = ?', (canonical_id,),
       ).fetchone()
@@ -616,7 +616,7 @@ class SQLiteCatalog:
         'UPDATE records SET deleted_at = ? WHERE id = ?',
         (deleted_at, canonical_id),
       )
-      self._audit(
+      c._audit(
         connection, actor_token_id, 'record.archive', 'record',
         canonical_id, {'deleted_at': deleted_at},
       )
@@ -624,28 +624,28 @@ class SQLiteCatalog:
 
   @_database_errors
   def restore_record(
-      self, record_id:str, *, actor_token_id:str,
+      c, record_id:str, *, actor_token_id:str,
   ) -> dict[str, Any]:
     try:
       canonical_id = str(uuid.UUID(record_id))
     except (ValueError, AttributeError) as error:
       raise InvalidQuery('record_id must be a UUID') from error
-    with self.repository.transaction() as connection:
+    with c.repository.transaction() as connection:
       record = connection.execute(
-        """
+        '''
         SELECT r.deleted_at, r.material_id, rv.name, rv.physics, rv.model
         FROM records AS r
         JOIN record_revisions AS rv
           ON rv.record_id = r.id AND rv.revision = r.current_revision
         WHERE r.id = ?
-        """,
+        ''',
         (canonical_id,),
       ).fetchone()
       if record is None:
         raise RecordNotFound(f'record {canonical_id!r} not found')
       if record['deleted_at'] is None:
         raise RevisionConflict(f'record {canonical_id!r} is not archived')
-      self._check_selector_unique(
+      c._check_selector_unique(
         connection,
         record['material_id'],
         {
@@ -658,14 +658,14 @@ class SQLiteCatalog:
         'UPDATE records SET deleted_at = NULL WHERE id = ?',
         (canonical_id,),
       )
-      self._audit(
+      c._audit(
         connection, actor_token_id, 'record.restore', 'record',
         canonical_id, {},
       )
     return {'record_id': canonical_id, 'restored': True}
 
   def _revision_row(
-      self,
+      c,
       connection:sqlite3.Connection,
       record_id:str,
       revision:int | None=None,
@@ -688,12 +688,12 @@ class SQLiteCatalog:
     ):
       raise InvalidQuery('revision must be a positive integer')
     row = connection.execute(
-      """
+      '''
       SELECT record_id, revision, name, normalized_name, physics, model,
              schema_version, data_json, metadata_json, payload_sha256,
              created_at
       FROM record_revisions WHERE record_id = ? AND revision = ?
-      """,
+      ''',
       (canonical_id, selected_revision),
     ).fetchone()
     if row is None:
@@ -704,16 +704,16 @@ class SQLiteCatalog:
 
   @_database_errors
   def get_record(
-      self,
+      c,
       material_id:str,
       record_name:str,
       model:str | None=None,
       physics:str | None=None,
   ) -> dict[str, Any]:
-    with self.repository.connection() as connection:
-      material = self._resolve_material(connection, material_id)
+    with c.repository.connection() as connection:
+      material = c._resolve_material(connection, material_id)
       matches = connection.execute(
-        """
+        '''
         SELECT r.id AS record_id, r.current_revision, rv.*
         FROM records AS r
         JOIN record_revisions AS rv
@@ -722,7 +722,7 @@ class SQLiteCatalog:
           AND r.deleted_at IS NULL
           AND (? IS NULL OR rv.model = ?)
           AND (? IS NULL OR rv.physics = ?)
-        """,
+        ''',
         (
           material['id'], _normalized(record_name), model, model, physics,
           physics,
@@ -742,18 +742,18 @@ class SQLiteCatalog:
 
   @_database_errors
   def get_record_by_id(
-      self, record_id:str, revision:int | None=None,
+      c, record_id:str, revision:int | None=None,
   ) -> dict[str, Any]:
-    with self.repository.connection() as connection:
-      _, row = self._revision_row(connection, record_id, revision)
+    with c.repository.connection() as connection:
+      _, row = c._revision_row(connection, record_id, revision)
       return _payload_from_row(row)
 
   @_database_errors
   def get_record_envelope(
-      self, record_id:str, revision:int | None=None,
+      c, record_id:str, revision:int | None=None,
   ) -> dict[str, Any]:
-    with self.repository.connection() as connection:
-      record, row = self._revision_row(connection, record_id, revision)
+    with c.repository.connection() as connection:
+      record, row = c._revision_row(connection, record_id, revision)
       return {
         'record': _payload_from_row(row),
         'revision': row['revision'],
@@ -764,23 +764,23 @@ class SQLiteCatalog:
 
   @_database_errors
   def get_provenance(
-      self, record_id:str, revision:int | None=None,
+      c, record_id:str, revision:int | None=None,
   ) -> dict[str, Any]:
-    with self.repository.connection() as connection:
-      record, row = self._revision_row(connection, record_id, revision)
+    with c.repository.connection() as connection:
+      record, row = c._revision_row(connection, record_id, revision)
       imported = connection.execute(
-        """
+        '''
         SELECT source_record_id, source_material_id, source_sha256
         FROM import_records WHERE record_id = ?
         ORDER BY import_key LIMIT 1
-        """,
+        ''',
         (record['id'],),
       ).fetchone()
       derivation = connection.execute(
-        """
+        '''
         SELECT source_record_id, source_revision, operation, parameters_json
         FROM record_derivations WHERE record_id = ? AND revision = ?
-        """,
+        ''',
         (record['id'], row['revision']),
       ).fetchone()
     return {
@@ -797,20 +797,20 @@ class SQLiteCatalog:
     }
 
   @_database_errors
-  def get_revisions(self, record_id:str) -> list[dict[str, Any]]:
-    with self.repository.connection() as connection:
-      record, _ = self._revision_row(connection, record_id)
+  def get_revisions(c, record_id:str) -> list[dict[str, Any]]:
+    with c.repository.connection() as connection:
+      record, _ = c._revision_row(connection, record_id)
       rows = connection.execute(
-        """
+        '''
         SELECT revision, name, physics, model, payload_sha256, created_at
         FROM record_revisions WHERE record_id = ? ORDER BY revision DESC
-        """,
+        ''',
         (record['id'],),
       ).fetchall()
     return [dict(row) for row in rows]
 
   def evaluate_record(
-      self,
+      c,
       material_id:str,
       record_name:str,
       model:str,
@@ -819,12 +819,12 @@ class SQLiteCatalog:
       parameter:str,
       interpolation:str='linear',
   ) -> dict[str, Any]:
-    record = self.get_record(material_id, record_name, model)
+    record = c.get_record(material_id, record_name, model)
     values = _evaluate_payload(
       record, coordinates, unit, parameter, interpolation,
     )
     return {
-      'material_id': self.get_material(material_id)['id'],
+      'material_id': c.get_material(material_id)['id'],
       'record_name': record['name'],
       'model': record['model'],
       'parameter': parameter,
@@ -836,7 +836,7 @@ class SQLiteCatalog:
     }
 
   def evaluate_record_by_id(
-      self,
+      c,
       record_id:str,
       coordinates:list[int | float],
       unit:str,
@@ -844,13 +844,13 @@ class SQLiteCatalog:
       interpolation:str='linear',
       revision:int | None=None,
   ) -> dict[str, Any]:
-    record = self.get_record_by_id(record_id, revision)
+    record = c.get_record_by_id(record_id, revision)
     values = _evaluate_payload(
       record, coordinates, unit, parameter, interpolation,
     )
     return {
       'record_id': record['id'],
-      'revision': revision or self.get_record_envelope(record_id)['revision'],
+      'revision': revision or c.get_record_envelope(record_id)['revision'],
       'record_name': record['name'],
       'model': record['model'],
       'parameter': parameter,
@@ -862,7 +862,7 @@ class SQLiteCatalog:
     }
 
   def resample_record(
-      self,
+      c,
       record_id:str,
       coordinates:list[int | float],
       unit:str,
@@ -871,7 +871,7 @@ class SQLiteCatalog:
       range_policy:str='clip',
       revision:int | None=None,
   ) -> dict[str, Any]:
-    envelope = self.get_record_envelope(record_id, revision)
+    envelope = c.get_record_envelope(record_id, revision)
     source = envelope['record']
     values = _evaluate_payload(
       source, coordinates, unit, parameter, interpolation,
@@ -919,10 +919,10 @@ class SQLiteCatalog:
     }
 
   def validate_record(
-      self, record_id:str, revision:int | None=None,
+      c, record_id:str, revision:int | None=None,
   ) -> dict[str, Any]:
     try:
-      record = self.get_record_by_id(record_id, revision)
+      record = c.get_record_by_id(record_id, revision)
       validate_record_data(record)
       _canonical_json(record)
     except (InvalidQuery, RecordNotFound):
@@ -932,7 +932,7 @@ class SQLiteCatalog:
     return {'valid': True, 'errors': [], 'warnings': []}
 
   def _check_selector_unique(
-      self,
+      c,
       connection:sqlite3.Connection,
       material_id:str,
       payload:dict[str, Any],
@@ -940,7 +940,7 @@ class SQLiteCatalog:
       exclude_record_id:str | None=None,
   ) -> None:
     duplicate = connection.execute(
-      """
+      '''
       SELECT r.id
       FROM records AS r
       JOIN record_revisions AS rv
@@ -950,7 +950,7 @@ class SQLiteCatalog:
         AND rv.physics = ? AND rv.model = ?
         AND (? IS NULL OR r.id != ?)
       LIMIT 1
-      """,
+      ''',
       (
         material_id, _normalized(payload['name']), payload['physics'],
         payload['model'], exclude_record_id, exclude_record_id,
@@ -963,7 +963,7 @@ class SQLiteCatalog:
       )
 
   def _insert_revision(
-      self,
+      c,
       connection:sqlite3.Connection,
       record_id:str,
       revision:int,
@@ -975,12 +975,12 @@ class SQLiteCatalog:
     digest = _sha256(stored)
     now = _utc_now()
     connection.execute(
-      """
+      '''
       INSERT INTO record_revisions (
         record_id, revision, name, normalized_name, physics, model,
         schema_version, data_json, metadata_json, payload_sha256, created_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      """,
+      ''',
       (
         record_id, revision, payload['name'], _normalized(payload['name']),
         payload['physics'], payload['model'], payload['schema_version'],
@@ -992,12 +992,12 @@ class SQLiteCatalog:
       source_id = str(uuid.UUID(derivation['source_record_id']))
       source_revision = derivation['source_revision']
       connection.execute(
-        """
+        '''
         INSERT INTO record_derivations (
           record_id, revision, source_record_id, source_revision,
           operation, parameters_json
         ) VALUES (?, ?, ?, ?, ?, ?)
-        """,
+        ''',
         (
           record_id, revision, source_id, source_revision,
           derivation['operation'], _canonical_json(derivation['parameters']),
@@ -1006,7 +1006,7 @@ class SQLiteCatalog:
     return digest
 
   def _check_derivation(
-      self, connection:sqlite3.Connection, derivation:dict[str, Any] | None,
+      c, connection:sqlite3.Connection, derivation:dict[str, Any] | None,
   ) -> None:
     if derivation is None:
       return
@@ -1046,7 +1046,7 @@ class SQLiteCatalog:
 
   @_database_errors
   def create_record(
-      self,
+      c,
       material_id:str,
       payload:dict[str, Any],
       *,
@@ -1056,21 +1056,21 @@ class SQLiteCatalog:
     payload = _validate_payload(payload)
     record_id = str(uuid.uuid4())
     now = _utc_now()
-    with self.repository.transaction() as connection:
-      material = self._resolve_material(connection, material_id)
-      self._check_selector_unique(connection, material['id'], payload)
-      self._check_derivation(connection, derivation)
+    with c.repository.transaction() as connection:
+      material = c._resolve_material(connection, material_id)
+      c._check_selector_unique(connection, material['id'], payload)
+      c._check_derivation(connection, derivation)
       connection.execute(
-        """
+        '''
         INSERT INTO records (id, material_id, current_revision, created_at)
         VALUES (?, ?, 1, ?)
-        """,
+        ''',
         (record_id, material['id'], now),
       )
-      digest = self._insert_revision(
+      digest = c._insert_revision(
         connection, record_id, 1, payload, derivation=derivation,
       )
-      self._audit(
+      c._audit(
         connection, actor_token_id, 'record.create', 'record', record_id,
         {'revision': 1, 'payload_sha256': digest},
       )
@@ -1082,7 +1082,7 @@ class SQLiteCatalog:
 
   @_database_errors
   def replace_record(
-      self,
+      c,
       record_id:str,
       payload:dict[str, Any],
       expected_revision:int,
@@ -1101,7 +1101,7 @@ class SQLiteCatalog:
       or expected_revision < 1
     ):
       raise InvalidQuery('expected_revision must be a positive integer')
-    with self.repository.transaction() as connection:
+    with c.repository.transaction() as connection:
       record = connection.execute(
         'SELECT * FROM records WHERE id = ?', (canonical_id,),
       ).fetchone()
@@ -1112,20 +1112,20 @@ class SQLiteCatalog:
           f'current revision is {record["current_revision"]}, not '
           f'{expected_revision}',
         )
-      self._check_selector_unique(
+      c._check_selector_unique(
         connection, record['material_id'], payload,
         exclude_record_id=canonical_id,
       )
-      self._check_derivation(connection, derivation)
+      c._check_derivation(connection, derivation)
       revision = expected_revision + 1
-      digest = self._insert_revision(
+      digest = c._insert_revision(
         connection, canonical_id, revision, payload, derivation=derivation,
       )
       connection.execute(
         'UPDATE records SET current_revision = ? WHERE id = ?',
         (revision, canonical_id),
       )
-      self._audit(
+      c._audit(
         connection, actor_token_id, 'record.revise', 'record', canonical_id,
         {'revision': revision, 'payload_sha256': digest},
       )
@@ -1137,7 +1137,7 @@ class SQLiteCatalog:
 
   @_database_errors
   def stage_submission(
-      self,
+      c,
       material_id:str | None,
       payload:dict[str, Any],
       *,
@@ -1186,19 +1186,19 @@ class SQLiteCatalog:
 
     submission_id = str(uuid.uuid4())
     submitted_at = _utc_now()
-    with self.repository.transaction() as connection:
+    with c.repository.transaction() as connection:
       if canonical_target_id is None:
         if material_id is None:
           raise InvalidQuery('material_id is required for a new submission')
         if new_material is not None:
-          if self._material_matches(connection, material_id):
+          if c._material_matches(connection, material_id):
             raise InvalidQuery('material already exists; choose the existing material')
-          if self._material_matches(connection, new_material['name']):
+          if c._material_matches(connection, new_material['name']):
             raise InvalidQuery('material name already exists; choose the existing material')
           material = {'id': material_id}
         else:
-          material = self._resolve_material(connection, material_id)
-          self._check_selector_unique(connection, material['id'], validated_payload)
+          material = c._resolve_material(connection, material_id)
+          c._check_selector_unique(connection, material['id'], validated_payload)
       else:
         target = connection.execute(
           'SELECT material_id, current_revision, deleted_at '
@@ -1216,7 +1216,7 @@ class SQLiteCatalog:
           raise ValueError('record refers to a missing material')
         if (
           material_id is not None
-          and self._resolve_material(connection, material_id)['id'] != material['id']
+          and c._resolve_material(connection, material_id)['id'] != material['id']
         ):
           raise InvalidQuery('revision submission material cannot be changed')
         if target['current_revision'] != expected_revision:
@@ -1224,19 +1224,19 @@ class SQLiteCatalog:
             f'current revision is {target["current_revision"]}, not '
             f'{expected_revision}',
           )
-        self._check_selector_unique(
+        c._check_selector_unique(
           connection, material['id'], validated_payload,
           exclude_record_id=canonical_target_id,
         )
       if validated_derivation is not None:
-        self._check_derivation(connection, validated_derivation)
+        c._check_derivation(connection, validated_derivation)
       connection.execute(
-        """
+        '''
         INSERT INTO pending_submissions (
           submission_id, material_id, new_material_json, target_record_id, expected_revision,
           payload_json, derivation_json, submitted_by_token_id, submitted_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """,
+        ''',
         (
           submission_id, material['id'] if new_material is None else None,
           None if new_material is None else _canonical_json(new_material), canonical_target_id,
@@ -1246,7 +1246,7 @@ class SQLiteCatalog:
           actor_token_id, submitted_at,
         ),
       )
-      self._audit(
+      c._audit(
         connection, actor_token_id, 'submission.submit', 'submission',
         submission_id, {
           'material_id': material['id'],
@@ -1263,7 +1263,7 @@ class SQLiteCatalog:
 
   @_database_errors
   def list_submissions(
-      self, status:str='pending', limit:int=100,
+      c, status:str='pending', limit:int=100,
   ) -> list[dict[str, Any]]:
     if status not in ('pending', 'accepted', 'rejected', 'all'):
       raise InvalidQuery('status must be pending, accepted, rejected, or all')
@@ -1271,7 +1271,7 @@ class SQLiteCatalog:
       raise InvalidQuery('submission limit must be in the range 1..1000')
     where = '' if status == 'all' else 'WHERE p.status = ?'
     parameters: tuple[Any, ...] = (limit,) if status == 'all' else (status, limit)
-    with self.repository.connection() as connection:
+    with c.repository.connection() as connection:
       rows = connection.execute(
         f"""
         SELECT p.*, COALESCE(m.name, json_extract(p.new_material_json, '$.name')) AS material_name,
@@ -1315,7 +1315,7 @@ class SQLiteCatalog:
 
   @_database_errors
   def review_submission(
-      self,
+      c,
       submission_id:str,
       decision:str,
       *,
@@ -1332,7 +1332,7 @@ class SQLiteCatalog:
       raise InvalidQuery('submission_id must be a UUID') from error
 
     reviewed_at = _utc_now()
-    with self.repository.transaction() as connection:
+    with c.repository.transaction() as connection:
       submission = connection.execute(
         'SELECT * FROM pending_submissions WHERE submission_id = ?',
         (canonical_id,),
@@ -1353,11 +1353,11 @@ class SQLiteCatalog:
           else json.loads(submission['derivation_json'])
         )
         if derivation is not None:
-          self._check_derivation(connection, derivation)
+          c._check_derivation(connection, derivation)
         material_id = submission['material_id']
         if submission['new_material_json'] is not None:
           proposed = json.loads(submission['new_material_json'])
-          matches = self._material_matches(connection, proposed['id'])
+          matches = c._material_matches(connection, proposed['id'])
           if matches:
             if (
               len(matches) != 1 or matches[0]['id'] != proposed['id']
@@ -1365,7 +1365,7 @@ class SQLiteCatalog:
             ):
               raise RevisionConflict('new material conflicts with an existing material')
           else:
-            if self._material_matches(connection, proposed['name']):
+            if c._material_matches(connection, proposed['name']):
               raise RevisionConflict('new material name conflicts with an existing material')
             connection.execute(
               'INSERT INTO materials (id, name, normalized_id, normalized_name, created_at) '
@@ -1373,23 +1373,23 @@ class SQLiteCatalog:
               (proposed['id'], proposed['name'], _normalized(proposed['id']),
                _normalized(proposed['name']), reviewed_at),
             )
-            self._audit(
+            c._audit(
               connection, actor_token_id, 'material.create', 'material',
               proposed['id'], {'name': proposed['name']},
             )
           material_id = proposed['id']
         target_id = submission['target_record_id']
         if target_id is None:
-          self._check_selector_unique(
+          c._check_selector_unique(
             connection, material_id, payload,
           )
           accepted_record_id = str(uuid.uuid4())
           created_at = _utc_now()
           connection.execute(
-            """
+            '''
             INSERT INTO records (id, material_id, current_revision, created_at)
             VALUES (?, ?, 1, ?)
-            """,
+            ''',
             (accepted_record_id, material_id, created_at),
           )
           accepted_revision = 1
@@ -1411,14 +1411,14 @@ class SQLiteCatalog:
               'record changed after this revision was submitted; '
               'the submission remains pending',
             )
-          self._check_selector_unique(
+          c._check_selector_unique(
             connection, record['material_id'], payload,
             exclude_record_id=target_id,
           )
           accepted_record_id = target_id
           accepted_revision = submission['expected_revision'] + 1
 
-        digest = self._insert_revision(
+        digest = c._insert_revision(
           connection, accepted_record_id, accepted_revision, payload,
           derivation=derivation,
         )
@@ -1427,7 +1427,7 @@ class SQLiteCatalog:
             'UPDATE records SET current_revision = ? WHERE id = ?',
             (accepted_revision, accepted_record_id),
           )
-        self._audit(
+        c._audit(
           connection, actor_token_id,
           'record.create' if accepted_revision == 1 else 'record.revise',
           'record', accepted_record_id,
@@ -1447,7 +1447,7 @@ class SQLiteCatalog:
           accepted_revision, canonical_id,
         ),
       )
-      self._audit(
+      c._audit(
         connection, actor_token_id, f'submission.{decision}', 'submission',
         canonical_id, {
           'accepted_record_id': accepted_record_id,
@@ -1464,7 +1464,7 @@ class SQLiteCatalog:
     }
 
   def _audit(
-      self,
+      c,
       connection:sqlite3.Connection,
       actor_token_id:str | None,
       action:str,
@@ -1473,11 +1473,11 @@ class SQLiteCatalog:
       details:dict[str, Any],
   ) -> None:
     connection.execute(
-      """
+      '''
       INSERT INTO audit_events (
         actor_token_id, action, object_type, object_id, details_json, created_at
       ) VALUES (?, ?, ?, ?, ?, ?)
-      """,
+      ''',
       (
         actor_token_id, action, object_type, object_id,
         _canonical_json(details), _utc_now(),
@@ -1486,7 +1486,7 @@ class SQLiteCatalog:
 
   @_database_errors
   def create_token(
-      self,
+      c,
       name:str,
       scopes:list[str],
       expires_at:str | None=None,
@@ -1511,17 +1511,17 @@ class SQLiteCatalog:
       if expiry.tzinfo is None or expiry <= now:
         raise InvalidQuery('expires_at must be a future timezone-aware timestamp')
       expires_at = expiry.astimezone(UTC).isoformat()
-    with self.repository.transaction() as connection:
+    with c.repository.transaction() as connection:
       connection.execute(
-        """
+        '''
         INSERT INTO api_tokens (
           token_id, token_hash, name, scopes_json, created_at, expires_at
         ) VALUES (?, ?, ?, ?, ?, ?)
-        """,
+        ''',
         (token_id, digest, name.strip(), _canonical_json(sorted(set(scopes))),
          now.isoformat(), expires_at),
       )
-      self._audit(
+      c._audit(
         connection, actor_token_id, 'token.create', 'token', token_id,
         {'name': name.strip(), 'scopes': sorted(set(scopes)),
          'expires_at': expires_at},
@@ -1536,16 +1536,16 @@ class SQLiteCatalog:
     }
 
   @_database_errors
-  def authenticate_token(self, secret:str) -> dict[str, Any] | None:
+  def authenticate_token(c, secret:str) -> dict[str, Any] | None:
     if not isinstance(secret, str) or not secret.startswith('xmdm_'):
       return None
     digest = hashlib.sha256(secret.encode('utf-8')).hexdigest()
-    with self.repository.connection() as connection:
+    with c.repository.connection() as connection:
       row = connection.execute(
-        """
+        '''
         SELECT token_id, name, scopes_json, created_at, expires_at, revoked_at
         FROM api_tokens WHERE token_hash = ?
-        """,
+        ''',
         (digest,),
       ).fetchone()
     if row is None or row['revoked_at'] is not None:
@@ -1563,13 +1563,13 @@ class SQLiteCatalog:
     }
 
   @_database_errors
-  def list_tokens(self) -> list[dict[str, Any]]:
-    with self.repository.connection() as connection:
+  def list_tokens(c) -> list[dict[str, Any]]:
+    with c.repository.connection() as connection:
       rows = connection.execute(
-        """
+        '''
         SELECT token_id, name, scopes_json, created_at, expires_at, revoked_at
         FROM api_tokens ORDER BY created_at DESC
-        """,
+        ''',
       ).fetchall()
     return [{
       'token_id': row['token_id'],
@@ -1581,16 +1581,16 @@ class SQLiteCatalog:
     } for row in rows]
 
   @_database_errors
-  def list_audit_events(self, limit:int=100) -> list[dict[str, Any]]:
+  def list_audit_events(c, limit:int=100) -> list[dict[str, Any]]:
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
       raise InvalidQuery('audit limit must be in the range 1..1000')
-    with self.repository.connection() as connection:
+    with c.repository.connection() as connection:
       rows = connection.execute(
-        """
+        '''
         SELECT event_id, actor_token_id, action, object_type, object_id,
                details_json, created_at
         FROM audit_events ORDER BY event_id DESC LIMIT ?
-        """,
+        ''',
         (limit,),
       ).fetchall()
     return [{
@@ -1605,13 +1605,13 @@ class SQLiteCatalog:
 
   @_database_errors
   def revoke_token(
-      self, token_id:str, *, actor_token_id:str | None=None,
+      c, token_id:str, *, actor_token_id:str | None=None,
   ) -> None:
     try:
       canonical_id = str(uuid.UUID(token_id))
     except (ValueError, AttributeError) as error:
       raise InvalidQuery('token_id must be a UUID') from error
-    with self.repository.transaction() as connection:
+    with c.repository.transaction() as connection:
       cursor = connection.execute(
         'UPDATE api_tokens SET revoked_at = ? '
         'WHERE token_id = ? AND revoked_at IS NULL',
@@ -1619,13 +1619,13 @@ class SQLiteCatalog:
       )
       if cursor.rowcount == 0:
         raise RecordNotFound(f'active token {canonical_id!r} not found')
-      self._audit(
+      c._audit(
         connection, actor_token_id, 'token.revoke', 'token', canonical_id, {},
       )
 
   @_database_errors
   def import_json(
-      self,
+      c,
       source:str | Path,
       *,
       namespace:str | None=None,
@@ -1651,7 +1651,7 @@ class SQLiteCatalog:
         staged.append((material_id, record, import_key, digest))
 
     created = revised = unchanged = 0
-    with self.repository.transaction() as connection:
+    with c.repository.transaction() as connection:
       for material_id, material in index['materials'].items():
         existing = connection.execute(
           'SELECT id, name FROM materials WHERE normalized_id = ?',
@@ -1659,11 +1659,11 @@ class SQLiteCatalog:
         ).fetchone()
         if existing is None:
           connection.execute(
-            """
+            '''
             INSERT INTO materials
               (id, name, normalized_id, normalized_name, created_at)
             VALUES (?, ?, ?, ?, ?)
-            """,
+            ''',
             (
               material_id, material['name'], _normalized(material_id),
               _normalized(material['name']), _utc_now(),
@@ -1675,10 +1675,10 @@ class SQLiteCatalog:
         for alias in material.get('aliases', []):
           if alias.strip():
             connection.execute(
-              """
+              '''
               INSERT OR IGNORE INTO material_aliases
                 (material_id, alias, normalized_alias) VALUES (?, ?, ?)
-              """,
+              ''',
               (canonical_material_id, alias, _normalized(alias)),
             )
 
@@ -1705,7 +1705,7 @@ class SQLiteCatalog:
           ).fetchone()
           if current is None:
             raise ValueError('import mapping points to a missing record')
-          self._check_selector_unique(
+          c._check_selector_unique(
             connection,
             connection.execute(
               'SELECT material_id FROM records WHERE id = ?', (server_id,),
@@ -1714,7 +1714,7 @@ class SQLiteCatalog:
             exclude_record_id=server_id,
           )
           next_revision = current['current_revision'] + 1
-          self._insert_revision(connection, server_id, next_revision, payload)
+          c._insert_revision(connection, server_id, next_revision, payload)
           connection.execute(
             'UPDATE records SET current_revision = ? WHERE id = ?',
             (next_revision, server_id),
@@ -1735,29 +1735,29 @@ class SQLiteCatalog:
           'SELECT id FROM materials WHERE normalized_id = ?',
           (_normalized(material_id),),
         ).fetchone()['id']
-        self._check_selector_unique(connection, actual_material, payload)
+        c._check_selector_unique(connection, actual_material, payload)
         connection.execute(
-          """
+          '''
           INSERT INTO records (id, material_id, current_revision, created_at)
           VALUES (?, ?, 1, ?)
-          """,
+          ''',
           (server_id, actual_material, _utc_now()),
         )
-        self._insert_revision(connection, server_id, 1, payload)
+        c._insert_revision(connection, server_id, 1, payload)
         connection.execute(
-          """
+          '''
           INSERT INTO import_records (
             import_key, source_record_id, source_material_id, record_id,
             source_sha256
           ) VALUES (?, ?, ?, ?, ?)
-          """,
+          ''',
           (import_key, original['id'], material_id, server_id, source_hash),
         )
         created += 1
     return {'created': created, 'revised': revised, 'unchanged': unchanged}
 
   @_database_errors
-  def export_json(self, destination:str | Path) -> Path:
+  def export_json(c, destination:str | Path) -> Path:
     target = Path(destination).expanduser()
     if target.exists():
       raise FileExistsError(f'export destination already exists: {target}')
@@ -1768,7 +1768,7 @@ class SQLiteCatalog:
     ) as temporary:
       staging = Path(temporary) / 'database'
       staging.mkdir()
-      with self.repository.connection() as connection:
+      with c.repository.connection() as connection:
         materials = connection.execute(
           'SELECT id, name FROM materials ORDER BY id COLLATE NOCASE',
         ).fetchall()
@@ -1783,13 +1783,13 @@ class SQLiteCatalog:
             )
           ]
           records = connection.execute(
-            """
+            '''
             SELECT r.id AS record_id, rv.*
             FROM records AS r JOIN record_revisions AS rv
               ON rv.record_id = r.id AND rv.revision = r.current_revision
             WHERE r.material_id = ? AND r.deleted_at IS NULL
             ORDER BY rv.normalized_name, rv.model
-            """,
+            ''',
             (material['id'],),
           ).fetchall()
           references = []
@@ -1830,10 +1830,10 @@ class SQLiteCatalog:
     return target
 
   @_database_errors
-  def verify(self) -> dict[str, Any]:
+  def verify(c) -> dict[str, Any]:
     errors: list[dict[str, str]] = []
     checked = 0
-    with self.repository.connection() as connection:
+    with c.repository.connection() as connection:
       integrity = connection.execute('PRAGMA integrity_check').fetchone()[0]
       if integrity != 'ok':
         errors.append({'selector': '<database>', 'error': integrity})
@@ -1844,13 +1844,13 @@ class SQLiteCatalog:
           'error': f'foreign key violation in {error["table"]}',
         })
       records = connection.execute(
-        """
+        '''
         SELECT r.material_id, rv.*
         FROM records AS r
         JOIN record_revisions AS rv
           ON rv.record_id = r.id AND rv.revision = r.current_revision
         ORDER BY r.material_id, rv.normalized_name
-        """,
+        ''',
       ).fetchall()
     for row in records:
       checked += 1
@@ -1866,7 +1866,7 @@ class SQLiteCatalog:
     return {'valid': not errors, 'checked': checked, 'errors': errors}
 
   @_database_errors
-  def backup(self, destination:str | Path) -> Path:
+  def backup(c, destination:str | Path) -> Path:
     target = Path(destination).expanduser()
     if target.exists():
       raise FileExistsError(f'backup destination already exists: {target}')
@@ -1875,7 +1875,7 @@ class SQLiteCatalog:
     with target.open('xb'):
       pass
     try:
-      with self.repository.connection() as source:
+      with c.repository.connection() as source:
         with sqlite3.connect(target) as backup:
           source.backup(backup)
     except Exception:
@@ -1885,9 +1885,9 @@ class SQLiteCatalog:
 
   @_database_errors
   def export_record(
-      self, record_id:str, revision:int | None, format_name:str,
+      c, record_id:str, revision:int | None, format_name:str,
   ) -> tuple[str, str]:
-    record = self.get_record_by_id(record_id, revision)
+    record = c.get_record_by_id(record_id, revision)
     if format_name in ('json', 'yaml'):
       return _canonical_json(record) + '\n', (
         'application/json' if format_name == 'json' else 'application/yaml'
