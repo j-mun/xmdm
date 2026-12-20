@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "xmdm-server"
-version = "2026.3.0"
+version = "2026.3"
 description = "HTTP, MCP, and CLI services for XMDM material databases"
 readme = "README.md"
 requires-python = ">=3.13"
@@ -13,7 +13,7 @@ authors = [
 ]
 keywords = ["materials", "optics", "database", "mcp"]
 dependencies = [
-  "xmdm==2026.1.0",
+  "xmdm==2026.3",
 ]
 
 [project.optional-dependencies]
@@ -43,5 +43,5 @@ xmdm_server = ["web/static/*"]
 extraPaths = ["src"]
 
 [project.urls]
-Homepage = "https://github.com/j-mun/xemm"
-Repository = "https://github.com/j-mun/xemm"
+Homepage = "https://github.com/j-mun/xmdm"
+Repository = "https://github.com/j-mun/xmdm"
