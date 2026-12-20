@@ -10,6 +10,7 @@ from urllib.request import urlopen
 
 import json
 import pytest
+from xmdm import load_catalog
 
 from xmdm_server.cli import main
 from xmdm_server.config import Settings
@@ -21,7 +22,10 @@ CUSTOM_DB = Path(__file__).resolve().parents[2] / 'xmdm' / 'tests' / 'custom-db'
 def test_verify_command_uses_custom_database(capsys):
   assert main(['verify', '--db', str(CUSTOM_DB)]) == 0
   report = json.loads(capsys.readouterr().out)
-  assert report == {'valid': True, 'checked': 2, 'errors': []}
+  # The JSON backend serves the custom database on top of the vendor one.
+  served = sum(len(entry['records']) for entry in load_catalog(CUSTOM_DB).values())
+  assert served == sum(len(entry['records']) for entry in load_catalog().values()) + 5
+  assert report == {'valid': True, 'checked': served, 'errors': []}
 
 
 def test_invalid_environment_port_is_reported(monkeypatch, capsys):
@@ -49,7 +53,7 @@ def test_sqlite_database_and_token_admin_commands(tmp_path, capsys):
   assert main([
     'db', 'import', '--source', str(CUSTOM_DB), '--db', str(db_path),
   ]) == 0
-  assert json.loads(capsys.readouterr().out)['created'] == 2
+  assert json.loads(capsys.readouterr().out)['created'] == 5
   assert main(['verify', '--db', str(db_path)]) == 0
   assert json.loads(capsys.readouterr().out)['valid']
 

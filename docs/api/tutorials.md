@@ -2,30 +2,31 @@
 
 ## Database setup
 
-The bundled `xmdm-db` JSON catalog is used by default. A JSON directory can be
-selected explicitly:
+xmdm's vendor database is served by default. A custom JSON database directory
+can be added with `--db`; it is searched first, and records it lacks come from
+the vendor database:
 
 ```bash
-xmdm verify --db /path/to/material-database --backend json
-xmdm server --db /path/to/material-database --backend json
+xmdm-server verify --db /path/to/material-database --backend json
+xmdm-server server --db /path/to/material-database --backend json
 ```
 
-Create a SQLite catalog by importing the bundled records, or create an empty
+Create a SQLite catalog by importing the vendor records, or create an empty
 schema and import a custom JSON catalog:
 
 ```bash
-xmdm db init --db ./materials.sqlite
-xmdm db init --db ./empty.sqlite --empty
-xmdm db import --source /path/to/material-database --db ./empty.sqlite
-xmdm verify --db ./materials.sqlite
-xmdm db backup --db ./materials.sqlite --destination ./materials-backup.sqlite
-xmdm db export --db ./materials.sqlite --destination ./json-export
-xmdm server --db ./materials.sqlite --backend sqlite
+xmdm-server db init --db ./materials.sqlite
+xmdm-server db init --db ./empty.sqlite --empty
+xmdm-server db import --source /path/to/material-database --db ./empty.sqlite
+xmdm-server verify --db ./materials.sqlite
+xmdm-server db backup --db ./materials.sqlite --destination ./materials-backup.sqlite
+xmdm-server db export --db ./materials.sqlite --destination ./json-export
+xmdm-server server --db ./materials.sqlite --backend sqlite
 ```
 
 To serve the browser UI and Streamable HTTP MCP from the same process, use
-`xmdm server --mcp`. When binding beyond localhost, configure the MCP host and
-origin allowlists described in the [CLI guide](cli.md).
+`xmdm-server server --mcp`. When binding beyond localhost, configure the MCP
+host and origin allowlists described in the [CLI guide](cli.md).
 
 Initialization refuses to overwrite an existing file. Migration, verification,
 import, export, and backup are explicit CLI operations. JSON imports are
@@ -48,7 +49,7 @@ command options, schema details, and client workflows.
 Run the API and web interface:
 
 ```bash
-xmdm server --db ./materials.sqlite --backend sqlite
+xmdm-server server --db ./materials.sqlite --backend sqlite
 ```
 
 The API listens on `127.0.0.1:8000` by default. The browser has separate
@@ -102,13 +103,13 @@ they require bearer tokens with the relevant scope. Tokens are generated
 locally, stored only as SHA-256 digests, and displayed once:
 
 ```bash
-xmdm admin token create --db ./materials.sqlite --name writer \
+xmdm-server admin token create --db ./materials.sqlite --name writer \
   --scope records:write --expires-in-days 30
-xmdm admin token create --db ./materials.sqlite --name administrator \
+xmdm-server admin token create --db ./materials.sqlite --name administrator \
   --scope tokens:admin --scope records:write
-xmdm admin token list --db ./materials.sqlite
-xmdm admin token revoke --db ./materials.sqlite TOKEN_ID
-xmdm admin token audit --db ./materials.sqlite --limit 100
+xmdm-server admin token list --db ./materials.sqlite
+xmdm-server admin token revoke --db ./materials.sqlite TOKEN_ID
+xmdm-server admin token audit --db ./materials.sqlite --limit 100
 ```
 
 `records:write` permits verified submission staging. `tokens:admin` permits
@@ -126,11 +127,112 @@ separate `tokens:admin` token; tokens are not persisted. MCP tools and
 resources share the service layer for discovery,
 revision access, evaluation, validation, and transient resampling. Stdio MCP
 submission is opt-in with `XMDM_MCP_TOKEN`; HTTP MCP is mounted at `/mcp/` with
-`xmdm server --mcp` and requires per-request bearer authorization for uploads.
+`xmdm-server server --mcp` and requires per-request bearer authorization for
+uploads.
+
+## Connecting MCP clients
+
+Claude Code and GitHub Copilot CLI read project MCP servers from `.mcp.json`
+at the project root, under a top-level `mcpServers` object. Other MCP clients
+take the same information (a command with arguments and environment for a
+local server, a URL with headers for an HTTP server) in their own file format.
+The [MCP reference](mcp.md) lists the tools and resources the server provides.
+
+### Local server (stdio)
+
+The client starts `xmdm-server mcp` itself, so no server has to be running.
+Clients do not activate conda or virtual environments: give the absolute path
+of the environment's `xmdm-server` (run `which xmdm-server` with the
+environment active) and an absolute `--db` path.
+
+```json
+{
+  "mcpServers": {
+    "xmdm": {
+      "type": "stdio",
+      "command": "/path/to/env/bin/xmdm-server",
+      "args": ["mcp", "--db", "/path/to/materials.sqlite", "--backend", "sqlite"],
+      "tools": ["*"]
+    }
+  }
+}
+```
+
+Leave out `--db` and `--backend` to serve xmdm's vendor database. The server
+is read-only unless it starts with a `records:write` token (see
+[Bearer-token administration](#bearer-token-administration)), which adds the
+`submit_record` tool. Reference the token from the environment instead of
+writing it into the file, and set `XMDM_MCP_TOKEN` in the shell that starts the
+client:
+
+```json
+      "env": { "XMDM_MCP_TOKEN": "${XMDM_MCP_TOKEN}" }
+```
+
+An invalid, expired or revoked token stops the server from starting.
+
+### HTTP server
+
+Start the API server with MCP enabled; it listens on `127.0.0.1:8000` by
+default:
+
+```bash
+xmdm-server server --db ./materials.sqlite --backend sqlite --mcp
+```
+
+```json
+{
+  "mcpServers": {
+    "xmdm": {
+      "type": "http",
+      "url": "http://127.0.0.1:8000/mcp/"
+    }
+  }
+}
+```
+
+Keep the trailing slash: `/mcp` answers with a redirect that not every client
+follows. Read tools need no token. For `submit_record`, add a bearer token with
+the `records:write` scope, again taken from the environment:
+
+```json
+      "headers": { "Authorization": "Bearer ${XMDM_TOKEN}" }
+```
+
+Claude Code rejects a `tools` list on HTTP entries, so leave it out there. To
+reach a server on another host, put it behind TLS and add its hostname to
+`XMDM_MCP_ALLOWED_HOSTS` (see the [CLI guide](cli.md) and
+[security notes](security.md)).
+
+### Checking the connection
+
+- **Claude Code:** `claude mcp list` shows project servers as pending until you
+  start `claude` in the project and approve them. In a session, `/mcp` shows
+  the connection and the server's tools.
+- **GitHub Copilot CLI:** project servers load only in trusted folders.
+  `copilot mcp list` lists them under "Workspace servers"; in a session, `/mcp`
+  shows their status.
+
+`.mcp.json` holds machine-specific paths, so commit it only when they are
+shared, for example an HTTP URL. For a personal setup across projects, add the
+server to your user configuration instead:
+
+```bash
+claude mcp add --scope user --transport stdio xmdm -- \
+  /path/to/env/bin/xmdm-server mcp --db /path/to/materials.sqlite --backend sqlite
+claude mcp add --scope user --transport http xmdm http://127.0.0.1:8000/mcp/
+```
+
+GitHub Copilot CLI reads the same `mcpServers` format from
+`~/.copilot/mcp-config.json`.
+
+Once connected, ask the agent something like "find ZnSe records in xmdm and
+evaluate n2 at 10.6 µm". It receives the server's usage instructions on
+connection and chooses the tools itself.
 
 ## Tests
 
 ```bash
-python -m pip install '.[dev,all]'
+python -m pip install '.[dev]'
 python -m pytest
 ```

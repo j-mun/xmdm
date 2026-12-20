@@ -1,10 +1,12 @@
 import asyncio
 import json
 import os
+import re
 from pathlib import Path
 import sys
 
 import pytest
+from xmdm import load_catalog
 
 
 CUSTOM_DB = Path(__file__).resolve().parents[2] / 'xmdm' / 'tests' / 'custom-db'
@@ -30,18 +32,64 @@ def test_mcp_stdio_tools():
     )
     async with stdio_client(parameters) as (read, write):
       async with ClientSession(read, write) as session:
-        await session.initialize()
+        initialized = await session.initialize()
         tools = await session.list_tools()
         assert {
           'list_materials', 'list_records', 'get_record', 'evaluate_record',
           'get_material', 'resample_record', 'validate_record',
         } <= {tool.name for tool in tools.tools}
+        assert all(tool.description for tool in tools.tools)
         templates = await session.list_resource_templates()
         template_uris = {
           template.uriTemplate for template in templates.resourceTemplates
         }
+        static = (await session.list_resources()).resources
+        assert {str(r.uri) for r in static} == {
+          'xmdm://materials', 'xmdm://records',
+        }
+        assert all(r.description for r in static)
+        assert all(t.description for t in templates.resourceTemplates)
+        # The client-facing instructions name every registered resource URI.
+        instructions = initialized.instructions
+        assert instructions
+        assert not any(
+          '?' in uri for uri in re.findall(r'xmdm://\S+', instructions)
+        )
+        for uri in {'xmdm://materials', 'xmdm://records'} | template_uris:
+          stem, _, part = uri.partition('/revisions/{revision}/')
+          if part:
+            assert stem + '/revisions/{revision}' in instructions, uri
+            assert f'/{part}' in instructions, uri
+          elif uri.startswith('xmdm://records/{record_id}/'):
+            assert '/' + uri.rsplit('/', 1)[1] in instructions, uri
+          else:
+            assert uri in instructions, uri
         assert 'xmdm://records/{record_id}' in template_uris
         assert 'xmdm://materials/{material_id}' in template_uris
+        assert not any('?' in uri for uri in template_uris)
+        record_id = '0a8c1393-f8da-4a29-a4bf-100aeb510f3e'
+        # The custom database is served on top of xmdm's vendor database.
+        catalog = load_catalog(CUSTOM_DB)
+        records = sum(len(entry['records']) for entry in catalog.values())
+        expected = {
+          'xmdm://materials': lambda c: c['total'] == len(catalog),
+          'xmdm://materials/page/1/0': lambda c: len(c['items']) == 1,
+          'xmdm://materials/page/1/100000': lambda c: c['items'] == [],
+          'xmdm://materials/Example': lambda c: c['id'] == 'Example',
+          'xmdm://records': lambda c: c['total'] == records,
+          'xmdm://records/page/1/1': lambda c: len(c['items']) == 1,
+          f'xmdm://records/{record_id}': lambda c: c['revision'] == 1,
+          f'xmdm://records/{record_id}/revisions/1': lambda c: c['revision'] == 1,
+          f'xmdm://records/{record_id}/data': lambda c: c['unit'] == 'nm',
+          f'xmdm://records/{record_id}/revisions/1/data': lambda c: c['unit'] == 'nm',
+          f'xmdm://records/{record_id}/metadata': lambda c: isinstance(c, dict),
+          f'xmdm://records/{record_id}/revisions/1/metadata': lambda c: isinstance(c, dict),
+          f'xmdm://records/{record_id}/provenance': lambda c: isinstance(c, dict),
+          f'xmdm://records/{record_id}/revisions/1/provenance': lambda c: isinstance(c, dict),
+        }
+        for uri, check in expected.items():
+          resource = await session.read_resource(uri)
+          assert check(json.loads(resource.contents[0].text)), uri
         response = await session.call_tool('get_record', {
           'material_id': 'Example',
           'record_name': 'linear',
@@ -120,7 +168,7 @@ def test_mcp_nlo_catalog_evaluation_and_resampling():
     xmdm_src = Path(__file__).resolve().parents[2] / 'xmdm' / 'src'
     parameters = StdioServerParameters(
       command=sys.executable,
-      args=['-m', 'xmdm_server', 'mcp', '--db', str(xmdm_src / 'xmdm-db')],
+      args=['-m', 'xmdm_server', 'mcp'],
       env={
         **os.environ,
         'PYTHONPATH': os.pathsep.join((str(server_src), str(xmdm_src))),

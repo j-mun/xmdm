@@ -26,6 +26,7 @@ from xmdm import (
   RefractiveIndexFormula,
   Sellmeier,
   __version__ as _XMDM_VERSION,
+  load_catalog,
   load_index,
   load_record,
   validate_record_data,
@@ -48,6 +49,8 @@ _SUPPORTED_MODELS = (
 )
 _SUPPORTED_UNITS = ('m', 'nm', 'um', 'Hz', 'GHz', 'THz', 'cm-1', 'eV')
 _ALLOWED_SCOPES = frozenset(('records:write', 'tokens:admin'))
+# Import identity of xmdm's vendor database, stable across install locations.
+VENDOR_NAMESPACE = 'xmdm:vendor'
 
 
 from collections.abc import Callable
@@ -1626,22 +1629,37 @@ class SQLiteCatalog:
   @_database_errors
   def import_json(
       c,
-      source:str | Path,
+      source:str | Path | None,
       *,
       namespace:str | None=None,
       on_change:str='error',
   ) -> dict[str, int]:
+    '''Import a custom JSON database directory, or xmdm's vendor database.
+
+    Args:
+      source: JSON database directory; ``None`` imports the vendor database.
+      namespace: import identity; defaults to the directory path, or
+        ``VENDOR_NAMESPACE`` for the vendor database.
+      on_change: ``'error'`` or ``'new_revision'`` for changed payloads.
+    '''
     if on_change not in ('error', 'new_revision'):
       raise InvalidQuery("on_change must be 'error' or 'new_revision'")
-    root, index = load_index(source)
-    import_namespace = namespace or str(root.resolve())
+    if source is None:
+      materials = load_catalog()
+      root, vendor = None, True
+      import_namespace = namespace or VENDOR_NAMESPACE
+    else:
+      root, index = load_index(source)
+      materials, vendor = index['materials'], False
+      import_namespace = namespace or str(root.resolve())
     staged: list[tuple[str, dict[str, Any], str, str]] = []
-    for material_id, material in index['materials'].items():
+    for material_id, material in materials.items():
       if not _safe_material_id(material_id):
         raise InvalidQuery(f'invalid material ID in import: {material_id!r}')
       for reference in material['records']:
         record, _ = load_record(
           f'{material_id}/{reference["name"]}', reference['model'], root,
+          vendor=vendor,
         )
         validate_record_data(record)
         digest = _sha256(record)
@@ -1652,7 +1670,7 @@ class SQLiteCatalog:
 
     created = revised = unchanged = 0
     with c.repository.transaction() as connection:
-      for material_id, material in index['materials'].items():
+      for material_id, material in materials.items():
         existing = connection.execute(
           'SELECT id, name FROM materials WHERE normalized_id = ?',
           (_normalized(material_id),),

@@ -13,21 +13,23 @@ authors = [
 ]
 keywords = ["materials", "optics", "database", "mcp"]
 dependencies = [
+  "fastapi>=0.115,<1",
+  "uvicorn>=0.30,<1",
+  "mcp>=1.12,<2",
   "xmdm==2026.3",
 ]
 
 [project.optional-dependencies]
-web = ["fastapi>=0.115,<1", "uvicorn>=0.30,<1"]
-mcp = ["mcp>=1.12,<2"]
-dev = ["pytest>=7.0", "httpx>=0.27,<1"]
-all = [
-  "fastapi>=0.115,<1",
-  "uvicorn>=0.30,<1",
-  "mcp>=1.12,<2",
+dev = [
+  "pytest>=7.0",
+  "black",
+  "isort",
+  "mypy",
+  "httpx>=0.27,<1",
 ]
 
 [project.scripts]
-xmdm = "xmdm_server.cli:main"
+xmdm-server = "xmdm_server.cli:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}

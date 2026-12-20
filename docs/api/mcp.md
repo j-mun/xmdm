@@ -3,14 +3,21 @@
 The MCP server exposes the shared XMDM service through tools for interactive
 operations and resources for reading catalogs and revision-pinned data. It
 runs over stdio for local MCP clients, or over Streamable HTTP mounted on the
-same API server.
+same API server. To configure Claude Code or GitHub Copilot (`.mcp.json`), see
+[Connecting MCP clients](tutorials.md#connecting-mcp-clients).
+
+On initialization the server sends usage instructions (the discovery and
+evaluation workflow, units, parameters, limits and resource URIs), and every
+tool and resource carries a description. These live in
+`src/xmdm_server/mcp/server.py`; keep them in step with this page when tools
+or resources change.
 
 ## Starting the server
 
 ```bash
-xmdm mcp --db /path/to/material-database --backend json
-xmdm mcp --db ./materials.sqlite --backend sqlite
-xmdm server --db ./materials.sqlite --backend sqlite --mcp
+xmdm-server mcp --db /path/to/material-database --backend json
+xmdm-server mcp --db ./materials.sqlite --backend sqlite
+xmdm-server server --db ./materials.sqlite --backend sqlite --mcp
 ```
 
 If `--db` or `--backend` is omitted, the same service defaults and path
@@ -23,7 +30,7 @@ scope before starting the process. The `submit_record` tool is only registered
 in that case. An invalid, expired, revoked, or insufficiently scoped configured
 token prevents server startup; the server does not silently downgrade.
 
-With `xmdm server --mcp`, public read tools are available over HTTP and
+With `xmdm-server server --mcp`, public read tools are available over HTTP and
 `submit_record` requires a request bearer token with `records:write`. The tool
 verifies and stages a pending submission; it does not publish immediately.
 HTTP host/origin checks allow localhost by default. Configure
@@ -56,20 +63,23 @@ resampling supports `clip`, `error`, or `extrapolate` range policies.
 
 ## Resources
 
-Resource content is JSON text. Page resources use `limit` (default 100) and
-`offset` (default 0); use tools when filtered search or numerical computation
-is needed.
+Resource content is JSON text. URIs are path-style without query strings.
+`xmdm://materials` and `xmdm://records` return the first page (100 items);
+the `page/{limit}/{offset}` templates select another page. Use tools when
+filtered search or numerical computation is needed.
 
 | Resource URI/template | Content | Use case |
 | --- | --- | --- |
-| `xmdm://materials?limit={limit}&offset={offset}` | Page of material summaries. | Discover catalog contents and follow up on a material. |
+| `xmdm://materials` | First page of material summaries. | Discover catalog contents and follow up on a material. |
+| `xmdm://materials/page/{limit}/{offset}` | Page of material summaries. | Page through the material catalog. |
 | `xmdm://materials/{material_id}` | Material metadata and current record summaries. | Inspect one material without a tool call. |
-| `xmdm://records?limit={limit}&offset={offset}` | Page of current record summaries. | Browse current records. |
+| `xmdm://records` | First page of current record summaries. | Browse current records. |
+| `xmdm://records/page/{limit}/{offset}` | Page of current record summaries. | Page through current records. |
 | `xmdm://records/{record_id}` | Current full payload and revision envelope. | Read a record at its latest revision. |
 | `xmdm://records/{record_id}/revisions/{revision}` | Full immutable revision and envelope. | Reproduce an analysis against a fixed revision. |
-| `xmdm://records/{record_id}/data?revision={revision}` | Revision-specific model data. | Retrieve coefficients or tabulated values only. |
-| `xmdm://records/{record_id}/metadata?revision={revision}` | Revision-specific source metadata. | Inspect citations and source fields separately. |
-| `xmdm://records/{record_id}/provenance?revision={revision}` | Revision hash, import mapping, and derivation lineage. | Trace record origin or derivation. |
+| `xmdm://records/{record_id}/data`, `.../revisions/{revision}/data` | Current or revision-specific model data. | Retrieve coefficients or tabulated values only. |
+| `xmdm://records/{record_id}/metadata`, `.../revisions/{revision}/metadata` | Current or revision-specific source metadata. | Inspect citations and source fields separately. |
+| `xmdm://records/{record_id}/provenance`, `.../revisions/{revision}/provenance` | Revision hash, import mapping, and derivation lineage. | Trace record origin or derivation. |
 
 The current-record URI may change after a write; a revision URI identifies
 immutable content. Large coordinate arrays belong in tool calls, not resource

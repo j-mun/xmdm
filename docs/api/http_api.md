@@ -1,9 +1,9 @@
 # HTTP API
 
 The versioned API is rooted at `/api/v1`. Reads and compute operations work
-with the bundled/custom JSON directory or an explicitly configured SQLite
-database. Writes and token administration are supported only with SQLite.
-`xmdm server` serves separate pages at `/data`, `/upload`, `/admin`, and
+with xmdm's vendor database (optionally with a custom JSON directory searched
+first) or an explicitly configured SQLite database. Writes and token administration are supported only with SQLite.
+`xmdm-server server` serves separate pages at `/data`, `/upload`, `/admin`, and
 `/status`; `/` redirects to `/data`. The UI uses these HTTP routes and does not
 access database files directly.
 
@@ -155,7 +155,7 @@ Create the initial admin token locally so no unauthenticated HTTP bootstrap
 path is needed:
 
 ```bash
-xmdm admin token create --db ./materials.sqlite --name administrator \
+xmdm-server admin token create --db ./materials.sqlite --name administrator \
   --scope tokens:admin --scope records:write
 ```
 
@@ -176,8 +176,8 @@ An HTTP server using a JSON directory remains read-only.
 
 ### Streamable HTTP MCP
 
-Start MCP alongside the web/API server with `xmdm server --mcp`; its endpoint
-is `/mcp/`. MCP reads are public, while `submit_record` requires a
+Start MCP alongside the web/API server with `xmdm-server server --mcp`; its
+endpoint is `/mcp/`. MCP reads are public, while `submit_record` requires a
 `records:write` bearer token on each HTTP request and creates a pending
 submission. The HTTP transport validates `Host` and `Origin` headers to
 mitigate DNS rebinding. Localhost is allowed by default. For a remote reverse

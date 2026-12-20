@@ -14,10 +14,14 @@ shared service layer rather than implement database behavior independently.
 - `tests/`: service, backend, HTTP, CLI and MCP tests.
 - `proj/` is git-ignored local data (e.g. a working SQLite catalog).
 
-The core Python API (models, retrieval, record validation, bundled database)
-lives in the separate `xmdm` repository, expected as a sibling checkout at
+The core Python API (models, retrieval, record validation, the vendor
+database and custom JSON database lookup) lives in the separate `xmdm`
+repository, expected as a sibling checkout at
 `../xmdm`. Several tests use `../xmdm/tests/custom-db` and `../xmdm/src`
-directly, so keep that checkout present when running them.
+directly, so keep that checkout present when running them; its
+`src/xmdm/db/vendor.sqlite` is built by `../xmdm/build.sh` (or by installing
+`xmdm`). The server's command is `xmdm-server`; `xmdm` belongs to the core
+package.
 
 ## Build and test
 
@@ -54,7 +58,10 @@ python -m pytest tests/test_cli.py::test_verify_command_uses_custom_database
   validation so package loading and server writes enforce the same model rules.
 - Database selection is explicit: a missing configured database path is an
   error, not a signal to create a database or silently fall back to another
-  backend.
+  backend. The JSON backend follows xmdm's lookup: xmdm's vendor database,
+  with an optional `--db` custom JSON database searched first. Use xmdm's
+  `load_catalog`, `load_record`, and `resolve_material` rather than reading
+  JSON files directly, so both packages resolve records the same way.
 
 ## Docs
 

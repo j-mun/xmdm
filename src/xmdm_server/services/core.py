@@ -19,11 +19,12 @@ from xmdm import (
   Material,
   RefractiveIndexFormula,
   Sellmeier,
-  database_directory,
+  load_catalog,
   load_index,
   load_record,
   validate_record_data,
 )
+from xmdm.db import AmbiguousMaterial, MaterialNotFound, resolve_material
 from ..db import SQLiteRepository
 from ..db.catalog import SQLiteCatalog, _validate_evaluation_physics
 from ..errors import (
@@ -100,19 +101,22 @@ class DatabaseService:
       raise ValueError('JSON database path must be a directory')
     c.repository = None
     c.catalog = None
-    c.root = database_directory(db).resolve()
-    load_index(c.root)
+    # JSON backend: xmdm's vendor database, with an optional custom JSON
+    # database searched first.
+    c.root = None if path is None else path.resolve()
+    if c.root is not None:
+      load_index(c.root)
+    load_catalog(c.root)
 
   def _catalog(c) -> dict[str, Any]:
     if c.catalog is not None:
       return c.catalog.material_catalog()
     try:
-      _, index = load_index(c.root)
+      return load_catalog(c.root)
     except (OSError, ValueError) as error:
       raise DatabaseUnavailable(
         'the configured material database is unavailable',
       ) from error
-    return index['materials']
 
   def check_database(c) -> None:
     if c.catalog is not None:
@@ -124,7 +128,7 @@ class DatabaseService:
         ) from error
       return
     try:
-      load_index(c.root)
+      load_catalog(c.root)
     except (OSError, ValueError) as error:
       raise DatabaseUnavailable(
         'the configured material database is unavailable',
@@ -133,22 +137,18 @@ class DatabaseService:
   def _resolve_material(
       c, materials:dict[str, Any], query:str,
   ) -> tuple[str, dict[str, Any]]:
-    normalized_query = _normalized(query)
-    matches = [
-      (material_id, entry)
-      for material_id, entry in materials.items()
-      if _normalized(material_id) == normalized_query
-      or _normalized(entry['name']) == normalized_query
-      or any(
-        _normalized(alias) == normalized_query
-        for alias in entry.get('aliases', [])
-      )
-    ]
-    if not matches:
-      raise RecordNotFound(f'material {query!r} not found')
-    if len(matches) > 1:
-      raise AmbiguousRecord(f'material {query!r} is ambiguous')
-    return matches[0]
+    # xmdm's rule, so the custom database wins over vendor names and aliases.
+    try:
+      material_id = resolve_material(query, c.root)
+    except MaterialNotFound as error:
+      raise RecordNotFound(f'material {query!r} not found') from error
+    except AmbiguousMaterial as error:
+      raise AmbiguousRecord(f'material {query!r} is ambiguous') from error
+    except (OSError, ValueError) as error:
+      raise DatabaseUnavailable(
+        'the configured material database is unavailable',
+      ) from error
+    return material_id, materials[material_id]
 
   def list_materials(
       c,
@@ -420,7 +420,10 @@ class DatabaseService:
         errors.append({
           'selector': selector,
           'model': reference['model'],
-          'error': str(error).replace(str(c.root), '<database>'),
+          'error': (
+            str(error) if c.root is None
+            else str(error).replace(str(c.root), '<database>')
+          ),
         })
     return {'valid': not errors, 'checked': len(targets), 'errors': errors}
 

@@ -8,15 +8,18 @@ events.
 
 ## Choosing and initializing a backend
 
-- JSON mode points `--db` at an existing material-first JSON directory and is
-  read-only through HTTP/MCP.
+- JSON mode serves xmdm's vendor database, with an optional `--db`
+  material-first JSON directory searched first (its records add to or replace
+  vendor records). It is read-only through HTTP/MCP.
 - SQLite mode points `--db` at an initialized SQLite file. HTTP record writes
   and token administration require this backend.
-- `xmdm db init --db FILE` creates a new SQLite database and imports the
-  bundled XMDM catalog. It refuses to overwrite an existing file.
-- `xmdm db init --db FILE --empty` creates schema only. Import additional JSON
-  with `xmdm db import`.
-- `xmdm db migrate` applies supported migrations to an existing database.
+- `xmdm-server db init --db FILE` creates a new SQLite database and imports
+  xmdm's vendor database under the stable import namespace `xmdm:vendor`. It
+  refuses to overwrite an existing file.
+- `xmdm-server db init --db FILE --empty` creates schema only. Import
+  additional JSON with `xmdm-server db import`, which imports only the given
+  directory, without vendor records.
+- `xmdm-server db migrate` applies supported migrations to an existing database.
 - A missing configured path is an error; it is not implicitly initialized.
 
 Storage schema versions are tracked in `schema_migrations`, independently from
@@ -49,7 +52,8 @@ canonical JSON text; timestamps are UTC ISO 8601 strings.
 | `audit_events` | integer `event_id PRIMARY KEY`; nullable `actor_token_id REFERENCES api_tokens`; `action`, `object_type`, `object_id`; `details_json` object; `created_at` | Append-only audit history of token and record mutations. |
 | `pending_submissions` | `submission_id TEXT PRIMARY KEY`; nullable `material_id REFERENCES materials`; nullable `new_material_json` object (`id`, `name`), exactly one of these material fields required; nullable `target_record_id REFERENCES records` and `expected_revision`; `payload_json` object; nullable `derivation_json` object; `submitted_by_token_id REFERENCES api_tokens`; `submitted_at`; `status` (`pending`, `accepted`, `rejected`); nullable reviewer token/time/note and accepted record/revision | Verified proposed new records and revisions, held out of the catalog until an administrator accepts them. New materials are also created only upon approval. A status/submission-time index supports review queues. |
 
-Run `xmdm db migrate --db ./materials.sqlite` for an existing SQLite database.
+Run `xmdm-server db migrate --db ./materials.sqlite` for an existing SQLite
+database.
 Migration 5 preserves prior submissions and permits pending new-material
 proposals without publishing empty materials.
 
@@ -110,12 +114,12 @@ note without publishing data.
 ## Operational commands
 
 ```bash
-xmdm db init --db ./materials.sqlite
-xmdm db migrate --db ./materials.sqlite
-xmdm db import --source /path/to/json-db --db ./materials.sqlite
-xmdm verify --db ./materials.sqlite
-xmdm db export --db ./materials.sqlite --destination ./json-export
-xmdm db backup --db ./materials.sqlite --destination ./backup.sqlite
+xmdm-server db init --db ./materials.sqlite
+xmdm-server db migrate --db ./materials.sqlite
+xmdm-server db import --source /path/to/json-db --db ./materials.sqlite
+xmdm-server verify --db ./materials.sqlite
+xmdm-server db export --db ./materials.sqlite --destination ./json-export
+xmdm-server db backup --db ./materials.sqlite --destination ./backup.sqlite
 ```
 
 The verify command checks XMDM payload validity, SQLite integrity, and

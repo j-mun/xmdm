@@ -4,6 +4,7 @@ import uuid
 
 import numpy as np
 import pytest
+from xmdm import load_catalog
 
 from xmdm_server.services import (
   AmbiguousRecord,
@@ -21,11 +22,23 @@ def database():
   return DatabaseService(CUSTOM_DB)
 
 
+def _served_records(db=None) -> int:
+  return sum(len(entry['records']) for entry in load_catalog(db).values())
+
+
 def test_catalog_search_and_record_access(database):
-  assert database.list_materials()['items'][0]['id'] == 'Example'
+  assert 'Example' in [
+    item['id'] for item in database.list_materials(limit=1000)['items']
+  ]
   assert database.list_materials(query='DEMO')['total'] == 1
-  assert database.list_records(query='synthetic')['total'] == 2
-  assert database.list_records(model='cauchy')['items'][0]['name'] == 'cauchy'
+  assert database.list_records(
+    query='synthetic', material_id='Example',
+  )['total'] == 2
+  assert database.list_records(
+    model='cauchy', material_id='demo',
+  )['items'][0]['name'] == 'cauchy'
+  # Records missing from the custom database come from the vendor database.
+  assert database.get_record('Ag', 'Johnson', 'tabulated')['name'] == 'Johnson'
   assert database.get_material('demo')['id'] == 'Example'
   assert database.get_record('demo', 'LINEAR')['model'] == 'tabulated'
   assert database.get_record('Example', 'cauchy')['data']['A'] == 1.5
@@ -73,7 +86,9 @@ def test_invalid_and_ambiguous_queries(database):
 
 
 def test_verify_validates_every_custom_database_record(database):
-  assert database.verify() == {'valid': True, 'checked': 2, 'errors': []}
+  assert database.verify() == {
+    'valid': True, 'checked': _served_records(CUSTOM_DB), 'errors': [],
+  }
 
 
 def test_verify_reports_missing_record_without_leaking_database_path(tmp_path):
@@ -87,7 +102,7 @@ def test_verify_reports_missing_record_without_leaking_database_path(tmp_path):
   report = database.verify()
 
   assert not report['valid']
-  assert report['checked'] == 2
+  assert report['checked'] == _served_records(CUSTOM_DB)
   assert len(report['errors']) == 1
   assert str(tmp_path) not in json.dumps(report)
 
@@ -247,9 +262,13 @@ def test_rii_formula_and_tabulated_k_n2_evaluation_on_both_backends(tmp_path):
   )
   sqlite_database.import_json(tmp_path)
   for database in (json_database, sqlite_database):
-    assert database.list_records(physics='nlo')['total'] == 1
-    assert database.list_records(physics='optics')['total'] == 2
-    assert database.list_materials(physics='nlo')['total'] == 1
+    assert database.list_records(physics='nlo', material_id='Example')['total'] == 1
+    assert database.list_records(
+      physics='optics', material_id='Example',
+    )['total'] == 2
+    assert database.list_materials(
+      query='Synthetic example', physics='nlo',
+    )['total'] == 1
     k = database.evaluate_record(
       'Example', 'k-only', 'tabulated', [500], 'nm', 'k',
     )

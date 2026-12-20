@@ -210,21 +210,21 @@ def test_json_import_is_idempotent_and_export_round_trips(tmp_path):
   path = tmp_path / 'database.sqlite'
   catalog = SQLiteCatalog(initialize_database(path))
   assert catalog.import_json(CUSTOM_DB) == {
-    'created': 2, 'revised': 0, 'unchanged': 0,
+    'created': 5, 'revised': 0, 'unchanged': 0,
   }
   assert catalog.import_json(CUSTOM_DB) == {
-    'created': 0, 'revised': 0, 'unchanged': 2,
+    'created': 0, 'revised': 0, 'unchanged': 5,
   }
-  assert catalog.verify() == {'valid': True, 'checked': 2, 'errors': []}
+  assert catalog.verify() == {'valid': True, 'checked': 5, 'errors': []}
 
   export_path = catalog.export_json(tmp_path / 'exported')
   new_catalog = SQLiteCatalog(
     initialize_database(tmp_path / 'round-trip.sqlite'),
   )
   assert new_catalog.import_json(export_path) == {
-    'created': 2, 'revised': 0, 'unchanged': 0,
+    'created': 5, 'revised': 0, 'unchanged': 0,
   }
-  assert new_catalog.list_records()['total'] == 2
+  assert new_catalog.list_records()['total'] == 5
   assert new_catalog.verify()['valid']
 
 
@@ -244,7 +244,7 @@ def test_import_changed_payload_requires_explicit_revision_policy(tmp_path):
     catalog.import_json(source)
   report = catalog.import_json(source, on_change='new_revision')
 
-  assert report == {'created': 0, 'revised': 1, 'unchanged': 1}
+  assert report == {'created': 0, 'revised': 1, 'unchanged': 4}
   assert catalog.get_record_envelope(record['id'])['current_revision'] == 2
   assert catalog.verify()['valid']
 

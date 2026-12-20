@@ -4,6 +4,7 @@ import json
 from fastapi.testclient import TestClient
 import numpy as np
 import pytest
+from xmdm import load_catalog
 
 from xmdm_server.api import create_app
 from xmdm_server.db import SQLiteCatalog, initialize_database
@@ -20,13 +21,20 @@ def test_api_catalog_record_and_evaluation():
     'service': 'xmdm-server', 'status': 'ok', 'read_only': True,
     'web_ui': True, 'mcp_http': False,
   }
-  materials = client.get('/api/v1/materials').json()
-  assert materials['total'] == 1
-  assert materials['items'][0]['id'] == 'Example'
+  # The custom database is served on top of xmdm's vendor database.
+  vendor = len(load_catalog())
+  assert client.get('/api/v1/materials').json()['total'] == vendor + 2
+  materials = client.get('/api/v1/materials?query=Example').json()
+  assert [item['id'] for item in materials['items']] == ['Example']
   assert client.get('/api/v1/materials/demo').json()['name'] == (
     'Synthetic optical material'
   )
-  assert client.get('/api/v1/records?model=tabulated').json()['total'] == 1
+  assert client.get(
+    '/api/v1/records?model=tabulated&material_id=Example',
+  ).json()['total'] == 1
+  assert client.get(
+    '/api/v1/records/Ag/Johnson?model=tabulated',
+  ).json()['name'] == 'Johnson'
   assert client.get(
     '/api/v1/records/Example/linear?model=tabulated',
   ).json()['name'] == 'linear'
@@ -93,12 +101,10 @@ def test_bundled_database_is_exposed_by_http_api():
 
 @pytest.mark.parametrize('backend', ['json', 'sqlite'])
 def test_nlo_http_evaluation_resampling_and_export(tmp_path, backend):
-  from xmdm import database_directory
-
   if backend == 'sqlite':
     path = tmp_path / 'nonlinear.sqlite'
     catalog = SQLiteCatalog(initialize_database(path))
-    catalog.import_json(database_directory())
+    catalog.import_json(None)
     service = DatabaseService(path)
   else:
     service = DatabaseService()
@@ -469,7 +475,7 @@ def test_admin_record_archive_hides_and_restores_without_deleting_history(tmp_pa
   assert archived.status_code == 200
   assert archived.json()['record_id'] == record_id
   assert client.get(f'/api/v1/records/{record_id}').status_code == 404
-  assert client.get('/api/v1/records').json()['total'] == 1
+  assert client.get('/api/v1/records').json()['total'] == 4
   admin_records = client.get(
     '/api/v1/admin/records', headers=headers,
   ).json()['items']

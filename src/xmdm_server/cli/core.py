@@ -12,12 +12,11 @@ from .. import __version__
 from ..config import Settings
 from ..db import SQLiteCatalog, SQLiteRepository, initialize_database, migrate_database
 from ..services import DatabaseService
-from xmdm import database_directory
 
 
 def _parser() -> argparse.ArgumentParser:
-  parser = argparse.ArgumentParser(prog='xmdm')
-  parser.add_argument('--version', action='version', version=f'xmdm {__version__}')
+  parser = argparse.ArgumentParser(prog='xmdm-server')
+  parser.add_argument('--version', action='version', version=f'xmdm-server {__version__}')
   commands = parser.add_subparsers(dest='command')
 
   server = commands.add_parser('server', help='start the HTTP API and browser UI')
@@ -102,7 +101,7 @@ def _database_command(args:argparse.Namespace) -> int:
     repository = initialize_database(args.db)
     if not args.empty:
       catalog = SQLiteCatalog(repository)
-      report = catalog.import_json(database_directory())
+      report = catalog.import_json(None)
       print(json.dumps({'initialized': args.db, **report}, indent=2))
     else:
       print(json.dumps({'initialized': args.db, 'empty': True}, indent=2))
