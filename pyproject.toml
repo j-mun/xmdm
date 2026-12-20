@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "xmdm"
-version = "2026.3.0"
+version = "2026.3"
 description = "JAX-compatible material data and optical dispersion models"
 readme = "README.md"
 requires-python = ">=3.13"
@@ -33,5 +33,5 @@ exclude = ["tests*"]
 "xmdm-db" = ["*.json"]
 
 [project.urls]
-Homepage = "https://github.com/j-mun/xemm"
-Repository = "https://github.com/j-mun/xemm"
+Homepage = "https://github.com/j-mun/xmdm"
+Repository = "https://github.com/j-mun/xmdm"
