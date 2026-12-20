@@ -256,17 +256,22 @@ their publication references. Explicit local measurements preserve their
 measurement citations and identify POSTECH. Fields absent from the source
 are not fabricated.
 
-## Bundled database contents
+## Vendor database contents
 
-The bundled `xmdm-db` contains 1,472 records across 277 materials, including
+This directory is the JSON source of the vendor database. `./build.sh` packs
+it into `src/xmdm/db/vendor.sqlite`, which is what xmdm reads and ships.
+
+The vendor database contains 1,472 records across 276 materials, including
 the pinned RefractiveIndex.INFO `main` dataset. Its 1,383 entries comprise 994
 tabulated records (`nk`: 633, `n`: 121, `k`: 33, `n2`: 207) and 389 analytic
 formula records. Of the 1,472 catalog records, 207 use `physics="nlo"` and
 1,265 use `physics="optics"`. The one-time main-library import excluded `glass` and
 `organic` libraries and preserved original references with the attribution
-"downloaded from refractiveindex.info". The already bundled PDMS/Zhang record
-was separately refreshed from the organic library as `PDMS/Zhang-10-1`;
-no other organic records were added.
+"downloaded from refractiveindex.info". The previously bundled PDMS/Zhang
+record was separately refreshed from the organic library as
+`PDMS/Zhang-10-1`; no other organic records were added. The synthetic
+`ColorFilter/Model-*` color filter models are not vendor records; they live in
+the test custom database (see the database guide).
 
 Fresh upstream entries replace equivalent legacy records, including unit
 conversions, n/k-to-permittivity conversions, and sampled formula equivalents

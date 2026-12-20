@@ -4,6 +4,10 @@ devel/
 old/
 proj/
 
+# Vendor database built from src/xmdm/db/_data by build.sh or pip install
+src/xmdm/db/vendor.sqlite
+src/xmdm/db/vendor.sqlite.tmp
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]

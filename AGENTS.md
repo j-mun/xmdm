@@ -4,14 +4,23 @@ This file provides guidance to AI coding agents (Claude Code, Codex, GitHub Copi
 
 ## Repository structure
 
-`xmdm` is a Python API only: JAX-compatible optical models, tabulated material
-data, retrieval helpers, and the bundled material-first JSON database. It is a
-shared dependency of the solvers (`xfms`, `xfts`, `xffs`, ...), so keep it free of
-server, UI, and solver-specific code.
+`xmdm` is a Python API: JAX-compatible optical models, tabulated material
+data, retrieval helpers, and the vendor material database. It is a shared
+dependency of the solvers (`xfms`, `xfts`, `xffs`, ...), so keep it free of
+server, UI, and solver-specific code. Its only command line is `xmdm`
+(`src/xmdm/cli.py`), a small developer tool for creating and verifying
+databases.
 
-- `src/xmdm/` is the package; `src/xmdm-db/` is the bundled database.
-- `tests/custom-db/` is a small custom database used by these tests and by
-  `xmdm-server`'s tests (which reach it as `../xmdm/tests/custom-db`).
+- `src/xmdm/` is the package.
+- `src/xmdm/db/_data/` is the vendor database's JSON source (committed).
+  `./build.sh` (or `pip install`) packs it into `src/xmdm/db/vendor.sqlite`
+  (built, git-ignored), which is what xmdm reads and wheels ship.
+  `src/xmdm/db/_store.py` holds the format checks and the builder; it must use
+  only the standard library and never import `xmdm`, because `setup.py` loads
+  it by path in pip's isolated build environment.
+- `tests/custom-db/` is a small custom database (including the synthetic
+  `ColorFilter` models) used by these tests and by `xmdm-server`'s tests
+  (which reach it as `../xmdm/tests/custom-db`).
 
 Database services, the HTTP API and browser UI, CLI, and MCP interfaces live in
 the separate `xmdm-server` repository (`~/code/xmdm-server`), which depends on
@@ -24,7 +33,12 @@ this package. Changes to the public API, record schema, or
 python -m pip install '.[dev]'
 python -m pytest
 python -m pytest tests/test_models.py::test_drude_parameters_and_units
+./build.sh            # after editing src/xmdm/db/_data; --check reports staleness
+xmdm verify           # vendor database; --db DIR for a custom database
 ```
+
+The tests rebuild a stale `vendor.sqlite` automatically. Outside the tests, a
+source checkout refuses to read a stale vendor database until `./build.sh` runs.
 
 ## Architecture and data conventions
 
@@ -46,9 +60,12 @@ python -m pytest tests/test_models.py::test_drude_parameters_and_units
 - Use `xmdm.db.validation.validate_record_data` for record model-payload
   validation; `xmdm-server` uses it too, so package loading and server writes
   enforce the same model rules.
-- Database selection is explicit: a missing configured database path is an
-  error, not a signal to create a database or silently fall back to another
-  backend.
+- Database selection: `db=` custom JSON databases are searched first, in the
+  order given, and the vendor database is the fallback; a custom record with
+  the same material, model, and name (or UUID) replaces the vendor one. Only a
+  record that is not found falls back: a missing configured path, an invalid
+  index, or an invalid custom record is an error, never a silent fallback.
+  `vendor=False` reads custom databases alone.
 
 ## Docs
 

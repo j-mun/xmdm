@@ -1,1 +1,6 @@
-recursive-include src/xmdm-db *
+# The sdist carries the vendor JSON source; setup.py packs it into
+# src/xmdm/db/vendor.sqlite when a wheel is built, so the wheel ships only
+# the SQLite file.
+include build.sh
+graft src/xmdm/db/_data
+exclude src/xmdm/db/vendor.sqlite

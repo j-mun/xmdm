@@ -99,7 +99,9 @@ def test_model_avail_uses_provided_database(tmp_path):
     source='Example Source (2020)',
   )
 
-  assert Drude.avail(db=tmp_path) == ['Ex']
+  assert Drude.avail(db=tmp_path) == sorted(
+    [*Drude.avail(), 'Ex'], key=str.casefold,
+  )
   assert Drude.avail('Ex', db=tmp_path) == ['Example Source']
   assert Drude.avail('missing', db=tmp_path) == []
 
@@ -255,8 +257,10 @@ def test_model_database_selection_errors_are_explicit(tmp_path):
   with pytest.raises(ValueError, match='does not exist'):
     Drude.from_db('Ag/Ordal', db=tmp_path / 'missing')
 
+  # A record missing from the custom database falls back to the vendor one.
+  assert Drude.from_db('Ag/Ordal', db=tmp_path).ref == Drude.from_db('Ag/Ordal').ref
   with pytest.raises(ValueError, match='not found'):
-    Drude.from_db('Ag/Ordal', db=tmp_path)
+    Drude.from_db('Nothing/Ordal', db=tmp_path)
 
 
 def test_model_record_schema_and_name_are_validated(tmp_path):

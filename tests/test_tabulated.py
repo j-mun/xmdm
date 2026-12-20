@@ -164,7 +164,9 @@ def test_avail_uses_provided_tabulated_database(tmp_path:Path):
   custom_db.mkdir()
   _write_material(custom_db)
 
-  assert Material.avail(db=str(custom_db)) == ['Test']
+  assert Material.avail(db=str(custom_db)) == sorted(
+    [*Material.avail(), 'Test'], key=str.casefold,
+  )
   assert Material.avail('Test', db=str(custom_db)) == ['linear']
   assert Material.avail('missing', db=str(custom_db)) == []
 

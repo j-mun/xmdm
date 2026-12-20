@@ -13,6 +13,7 @@ from ..db.validation import numeric_parameter
 
 from ._tabulated import _convert_unit
 from ..db.database import (
+  DatabasePaths,
   available_model_materials,
   available_records,
   load_record,  
@@ -29,7 +30,7 @@ def _energy_eV(frequency:Array, unit:str) -> Array:
 def _available_model_entries(
     model:str,
     name:str | None,
-    db:str | os.PathLike[str] | None,
+    db:DatabasePaths,
 ) -> list[str]:
   if name is None:
     return available_model_materials(model, db)
@@ -71,16 +72,16 @@ class Drude(xser.SpecNode):
   def avail(
       cls,
       name:str | None=None,
-      db:str | os.PathLike[str] | None=None,
+      db:DatabasePaths=None,
   ) -> list[str]:
-    '''List materials or Drude record names in the selected JSON database.'''
+    '''List materials or Drude record names in the selected databases.'''
     return _available_model_entries('drude', name, db)
 
   @classmethod
   def from_db(
-      cls, name:str, db:str | os.PathLike[str] | None=None
+      cls, name:str, db:DatabasePaths=None
   ) -> Drude:
-    '''Load a material/name record from the material-first JSON database.'''
+    '''Load a material/name record from custom databases, then the vendor one.'''
     record, material_name = load_record(name, 'drude', db)
     try:
       parameters = {
@@ -138,16 +139,16 @@ class Lorentz(xser.SpecNode):
   def avail(
       cls,
       name:str | None=None,
-      db:str | os.PathLike[str] | None=None,
+      db:DatabasePaths=None,
   ) -> list[str]:
-    '''List materials or Lorentz record names in the selected JSON database.'''
+    '''List materials or Lorentz record names in the selected databases.'''
     return _available_model_entries('lorentz', name, db)
 
   @classmethod
   def from_db(
-      cls, name:str, db:str | os.PathLike[str] | None=None
+      cls, name:str, db:DatabasePaths=None
   ) -> Lorentz:
-    '''Load a material/name record from the material-first JSON database.'''
+    '''Load a material/name record from custom databases, then the vendor one.'''
     record, material_name = load_record(name, 'lorentz', db)
     try:
       parameters = {
@@ -223,14 +224,14 @@ class Sellmeier(xser.SpecNode):
   def avail(
       cls,
       name:str | None=None,
-      db:str | os.PathLike[str] | None=None,
+      db:DatabasePaths=None,
   ) -> list[str]:
-    '''List materials or Sellmeier record names in the JSON database.'''
+    '''List materials or Sellmeier record names in the selected databases.'''
     return _available_model_entries('sellmeier', name, db)
 
   @classmethod
   def from_db(
-      cls, name:str, db:str | os.PathLike[str] | None=None
+      cls, name:str, db:DatabasePaths=None
   ) -> Sellmeier:
     record, _ = load_record(name, 'sellmeier', db)
     data = record['data']
@@ -282,14 +283,14 @@ class Cauchy(xser.SpecNode):
   def avail(
       cls,
       name:str | None=None,
-      db:str | os.PathLike[str] | None=None,
+      db:DatabasePaths=None,
   ) -> list[str]:
-    '''List materials or Cauchy record names in the JSON database.'''
+    '''List materials or Cauchy record names in the selected databases.'''
     return _available_model_entries('cauchy', name, db)
 
   @classmethod
   def from_db(
-      cls, name:str, db:str | os.PathLike[str] | None=None
+      cls, name:str, db:DatabasePaths=None
   ) -> Cauchy:
     record, _ = load_record(name, 'cauchy', db)
     data = record['data']
@@ -345,14 +346,14 @@ class RefractiveIndexFormula(xser.SpecNode):
   def avail(
       cls,
       name:str | None=None,
-      db:str | os.PathLike[str] | None=None,
+      db:DatabasePaths=None,
   ) -> list[str]:
     '''List materials or RefractiveIndex.INFO formula record names.'''
     return _available_model_entries('rii_formula', name, db)
 
   @classmethod
   def from_db(
-      cls, name:str, db:str | os.PathLike[str] | None=None,
+      cls, name:str, db:DatabasePaths=None,
   ) -> RefractiveIndexFormula:
     record, material_name = load_record(name, 'rii_formula', db)
     data = record['data']

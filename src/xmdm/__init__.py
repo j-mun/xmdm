@@ -1,6 +1,6 @@
 """JAX-compatible material data and optical dispersion models."""
 
-__version__ = '2026.1.0'
+__version__ = '2026.3'
 __author__ = 'Jungho Mun'
 __email__ = 'mjh92@postech.ac.kr'
 __schema_version__ = '1'
@@ -17,9 +17,10 @@ from .db import (
   available_materials,
   available_model_materials,
   available_records,
-  database_directory,
+  load_catalog,
   load_index,
   load_record,
+  verify_database,
 )
 from .retrieval import (
   SParameterResult,
@@ -40,11 +41,12 @@ __all__ = [
   'available_materials',
   'available_model_materials',
   'available_records',
-  'database_directory',
   'ellipsometry_index',
   'ellipsometry_rho',
+  'load_catalog',
   'load_index',
   'load_record',
   'retrieve_sparameters',
   'validate_record_data',
+  'verify_database',
 ]

@@ -19,18 +19,27 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=7.0"]
+dev = [
+  "pytest>=7.0",
+  "black",
+  "isort",
+  "mypy",
+]
+
+[project.scripts]
+xmdm = "xmdm.cli:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
-include-package-data = true
+# Ship only the built vendor database; its JSON source stays in the sdist.
+include-package-data = false
 
 [tool.setuptools.packages.find]
 where = ["src"]
-exclude = ["tests*"]
+exclude = ["tests*", "xmdm.db._data*"]
 
-[tool.setuptools.data-files]
-"xmdm-db" = ["*.json"]
+[tool.setuptools.package-data]
+"xmdm.db" = ["vendor.sqlite"]
 
 [project.urls]
 Homepage = "https://github.com/j-mun/xmdm"

@@ -12,10 +12,10 @@ from xmdm import Material
 silver = Material.from_db("Ag/Johnson", unit="nm", kind="n", verbose=False)
 wavelength_nm = jnp.array([450.0, 550.0, 650.0])
 index = silver.interp(
-    wavelength_nm,
-    unit="nm",
-    kind="n",
-    interp="cubic",
+  wavelength_nm,
+  unit="nm",
+  kind="n",
+  interp="cubic",
 )
 ```
 
@@ -41,7 +41,7 @@ transformations such as `jax.jit` and `jax.grad`.
 
 The package exports `Drude`, `Lorentz`, `Sellmeier`, `Cauchy`, and
 `RefractiveIndexFormula` models.
-Each model can be built from parameters or loaded from the bundled database:
+Each model can be built from parameters or loaded from the vendor database:
 
 ```python
 from xmdm import Drude
@@ -59,7 +59,9 @@ parameter conventions.
 
 ## Custom databases
 
-Pass `db` to load a material-first JSON database from another directory:
+Pass `db` to search a custom material-first JSON database before the vendor
+database. Records missing from it come from the vendor database, and a custom
+record with the same material, model, and name replaces the vendor one:
 
 ```python
 silicon = Material.from_db(
@@ -69,20 +71,22 @@ silicon = Material.from_db(
 )
 ```
 
-A tiny synthetic database with tabulated and Cauchy records is available in
+Create an empty custom database with `xmdm init DIR` and check it with
+`xmdm verify --db DIR`. A small synthetic database with tabulated, Cauchy, and
+color filter model records is available in
 [tests/custom-db](../../tests/custom-db). It is exercised by
 [test_custom_db.py](../../tests/test_custom_db.py), including material/source
-availability, alias lookup, interpolation, unit conversion, and missing-record
-errors.
+availability, alias lookup, interpolation, unit conversion, vendor fallback and
+overrides, and missing-record errors.
 
 Record files and catalog record references use `"physics": "optics"` for
 linear optical data and `"physics": "nlo"` for tabulated nonlinear `n2`
 coefficients. This metadata leaves room for future thermal or other material
-properties. The bundled RefractiveIndex.INFO data is a static, one-time import,
+properties. The vendor RefractiveIndex.INFO data is a static, one-time import,
 not a continuously synchronized database.
-See the [database schema](../../src/xmdm-db/README.md) for the JSON layout.
-The [database guide](database.md) explains the bundled catalog, lookup,
-and provenance.
+See the [database schema](../../src/xmdm/db/_data/README.md) for the JSON
+layout. The [database guide](database.md) explains the vendor and custom
+databases, lookup, and provenance.
 
 ## Retrieval helpers
 

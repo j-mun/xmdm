@@ -1,10 +1,19 @@
 # XMDM material database
 
-The bundled `xmdm-db` is a material-first JSON catalog. It combines tabulated
-optical properties and analytic dispersion records in one directory tree:
+xmdm reads two kinds of material databases:
+
+- The **vendor database** ships with xmdm as a read-only SQLite file,
+  `xmdm/db/vendor.sqlite`. It is always available. Its source is a
+  material-first JSON catalog in the repository, `src/xmdm/db/_data/`, which
+  `./build.sh` and `pip install` pack into SQLite; installed packages contain
+  only the SQLite file.
+- **Custom databases** are material-first JSON directories, such as your own
+  measurements or models, selected with `db=`.
+
+Both use the same material-first JSON layout:
 
 ```text
-xmdm-db/
+my-database/
   index.json
   Ag/
     <record-uuid>.json
@@ -18,15 +27,13 @@ and record references. Each reference points to one record JSON file, whose
 `model` field specifies how its `data` is represented. The database has no
 separate directory per model.
 
-The schema and record examples below describe the bundled database. See the
-[database schema reference](../../src/xmdm-db/README.md) for fuller model payload
-examples and provenance fields.
+See the [database schema reference](../../src/xmdm/db/_data/README.md) for
+fuller model payload examples and provenance fields.
 
 ## Select and load records
 
-Pass a material/record selector to the relevant model loader. The bundled
-database is used by default; `db` can point at another material-first JSON
-database directory.
+Pass a material/record selector to the relevant model loader. Without `db`,
+records come from the vendor database.
 
 ```python
 from xmdm import Material, RefractiveIndexFormula
@@ -42,6 +49,36 @@ The record selector is `material/name`, not a path to the JSON file. Use
 `Material.avail()` or a model's `avail()` method to list matching materials
 and records. Each `from_db()` validates the record structure before creating
 the model.
+
+## Custom databases and the vendor fallback
+
+`db=` names a custom JSON database directory, or a list of them in priority
+order. Custom databases are searched first and the vendor database is the
+fallback, so a custom database only needs the records it adds or replaces:
+
+```python
+from xmdm import Material, available_materials, load_catalog
+
+custom = "/path/to/my-database"
+mine = Material.from_db("ColorFilter/Model-Red", db=custom)  # custom record
+silver = Material.from_db("Ag/Johnson", db=custom)  # not in custom: vendor
+both = Material.from_db("Si/Mine", db=[custom, "/path/to/lab-database"])
+
+print(available_materials(db=custom))  # vendor and custom materials
+print(load_catalog(db=custom)["Ag"]["records"][0]["database"])  # "vendor"
+```
+
+- A custom record replaces a vendor record with the same material, model, and
+  name, or with the same UUID. The replacement is silent; `xmdm verify --db`
+  and `xmdm.db.overridden_records()` list the vendor records it hides.
+- Materials with the same ID are merged: a custom database can add records to
+  a vendor material. A name or alias that matches materials in several
+  databases selects the highest-priority one.
+- Only a record that is not found falls back. A missing directory, an invalid
+  index, or a custom record that fails its checks is an error.
+- `available_*`, `load_record`, and `load_catalog` accept `vendor=False` to
+  read the custom databases alone. `load_index(path)` reads a single custom
+  database's `index.json`.
 
 ## Catalog and record layout
 
@@ -100,12 +137,12 @@ the value is defined at that coordinate only; querying another coordinate
 returns a non-finite result rather than treating the lone sample as a constant
 or an extrapolatable segment.
 
-## Bundled database contents and provenance
+## Vendor database contents and provenance
 
-The bundled catalog contains 1,472 records across 277 materials. It includes
+The vendor database contains 1,472 records across 276 materials. It includes
 1,383 entries from the RefractiveIndex.INFO `main` library: 633 `nk` tables,
 121 `n` tables, 33 `k` tables, 207 `n2` tables, and 389 formula records.
-The main-library import excludes `glass` and `organic`. The already bundled
+The main-library import excludes `glass` and `organic`. The previously bundled
 PDMS/Zhang dataset was separately refreshed from the upstream organic library
 as `PDMS/Zhang-10-1`; no other organic datasets were added.
 
@@ -148,14 +185,59 @@ One record in that snapshot, `AgGaSe2/Boyd-o`, has an incomplete upstream
 formula-2 coefficient list. Its coefficients are retained exactly; evaluation
 reports the malformed list rather than guessing a missing value.
 
+## Example custom database: color filter models
+
+The test custom database, [`tests/custom-db`](../../tests/custom-db), is not
+part of the vendor database. Besides a synthetic `Example` material, its
+`ColorFilter` material (alias `CF`) holds three synthetic records,
+`ColorFilter/Model-Red`, `ColorFilter/Model-Green`, and
+`ColorFilter/Model-Blue`, for pigmented image-sensor color filter resists. Load
+them with `db="tests/custom-db"`. They are models, not measurements, and their
+sources start with "Model, not measured". Each one is a tabulated `nk` record
+from 350 to 1100 nm in 5 nm steps. It comes from a Kramers-Kronig-consistent
+model: Gaussian absorption oscillators on a Sellmeier resin background. The
+oscillator amplitudes were fitted so that a 1 um film's internal transmittance
+`exp(-4 pi k d / lambda)` follows typical Bayer filter shapes. Blue passes
+about 400-490 nm and green about 502-582 nm, and both turn transparent again in
+the near infrared. Red is a long-pass filter with its 50% edge near 595 nm.
+Neighboring filters cross at about 0.3 transmittance. Peak k is about
+0.22-0.27. For another thickness, scale the transmittance as
+`T(d) = T(1 um)**(d / 1 um)`. Near strong absorption bands n departs from the
+resin's about 1.53-1.57; blue reaches about 1.28 near 515 nm.
+
 ## Static snapshot and validation
 
-The RefractiveIndex.INFO import was a one-time operation. The bundled JSON
+The RefractiveIndex.INFO import was a one-time operation. The vendor JSON
 files are a static snapshot, not a continuously synchronized upstream
 database. There is no ongoing importer or automatic refresh.
 
-Use `load_record()` to check an individual record's identity and structure,
-and `validate_record_data()` to check its model data. The separately installed
-`xmdm-server` package provides `xmdm verify` to validate the catalog. For a
-custom database, maintain both the JSON record and its matching index
-reference, including the `nlo` classification for `n2`.
+The `xmdm` command checks and creates databases:
+
+```bash
+xmdm init ./my-database                     # empty custom JSON database
+xmdm verify                                 # vendor database
+xmdm verify --db ./my-database              # custom database, vendor, overrides
+xmdm verify --db ./my-database --no-vendor  # custom database alone
+```
+
+`xmdm verify` checks custom databases for index and record identity
+mismatches, duplicate selectors and UUIDs, files missing from the index, and
+model data (`validate_record_data()`), and exits nonzero on any error.
+`verify_database()` returns the same report in Python. For a custom database,
+maintain both the JSON record and its matching index reference, including the
+`nlo` classification for `n2`.
+
+## Adding records to the vendor database
+
+Custom records verified for general use can join the vendor database:
+
+1. Copy the record files into `src/xmdm/db/_data/<material>/` and add their
+   references to `src/xmdm/db/_data/index.json`.
+2. Run `./build.sh` to rebuild `src/xmdm/db/vendor.sqlite`. The build refuses
+   a source with format problems and lists them. `./build.sh --check` reports
+   whether the SQLite file matches the JSON.
+3. Run `xmdm verify` and the tests before committing.
+
+Only the JSON source is committed; `vendor.sqlite` is built and ignored by
+git. In a source checkout, xmdm refuses to read a vendor database that no
+longer matches its JSON source and asks for `./build.sh`.

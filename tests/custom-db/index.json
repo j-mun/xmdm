@@ -20,6 +20,36 @@
           "path": "Example/9f0ed550-9dfa-4e7d-967a-183f5f9dbd87.json"
         }
       ]
+    },
+    "ColorFilter": {
+      "name": "color filter resist",
+      "aliases": ["CF"],
+      "records": [
+        {
+          "id": "abf3d75b-ce8d-5231-b40a-234d7613d7ab",
+          "physics": "optics",
+          "model": "tabulated",
+          "name": "Model-Red",
+          "source": "Model, not measured: XMDM synthetic pigmented image-sensor color filter. Kramers-Kronig-consistent Gaussian-oscillator model on a Sellmeier resin background; n anchored at 1000 nm to C.-F. Han, J.-M. Chiou, J.-F. Lin, Sensors 20, 3062 (2020) (https://doi.org/10.3390/s20113062)",
+          "path": "ColorFilter/abf3d75b-ce8d-5231-b40a-234d7613d7ab.json"
+        },
+        {
+          "id": "a1359183-923c-5d08-a376-7786aceca0c2",
+          "physics": "optics",
+          "model": "tabulated",
+          "name": "Model-Green",
+          "source": "Model, not measured: XMDM synthetic pigmented image-sensor color filter. Kramers-Kronig-consistent Gaussian-oscillator model on a Sellmeier resin background; n anchored at 1000 nm to C.-F. Han, J.-M. Chiou, J.-F. Lin, Sensors 20, 3062 (2020) (https://doi.org/10.3390/s20113062)",
+          "path": "ColorFilter/a1359183-923c-5d08-a376-7786aceca0c2.json"
+        },
+        {
+          "id": "6dc225f1-c6d0-5a32-9358-4329d6522698",
+          "physics": "optics",
+          "model": "tabulated",
+          "name": "Model-Blue",
+          "source": "Model, not measured: XMDM synthetic pigmented image-sensor color filter. Kramers-Kronig-consistent Gaussian-oscillator model on a Sellmeier resin background; n anchored at 1000 nm to C.-F. Han, J.-M. Chiou, J.-F. Lin, Sensors 20, 3062 (2020) (https://doi.org/10.3390/s20113062)",
+          "path": "ColorFilter/6dc225f1-c6d0-5a32-9358-4329d6522698.json"
+        }
+      ]
     }
   }
 }

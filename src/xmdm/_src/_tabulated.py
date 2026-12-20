@@ -14,8 +14,10 @@ import numpy as np
 import jax.numpy as jp
 from . import _interp
 from ..db.database import (
+  DatabasePaths,
   available_model_materials,
   available_records,
+  database_paths,
   load_record,
   tabulated_arrays,
 )
@@ -79,9 +81,9 @@ def _convert_parm(re:Array, im:Array, source:str, target:str) -> tuple[Array, Ar
 @cache
 def _load_material_data(
     file:str,
-    db:str | None,
+    db:tuple[str, ...],
   ):
-  '''Load and validate tabulated data from its JSON database record.'''
+  '''Load and validate tabulated data from its database record.'''
   record, material_name = load_record(file, 'tabulated', db)
   f, real, imaginary, unit, kind = tabulated_arrays(record)
   return (
@@ -121,7 +123,7 @@ class Material(xser.SpecNode):
   def avail(
       cls,
       name:str | None=None,
-      db:str | os.PathLike[str] | None=None,
+      db:DatabasePaths=None,
   ) -> list[str]:
     '''List materials, or tabulated sources for ``name``.'''
     if name is None:
@@ -132,7 +134,7 @@ class Material(xser.SpecNode):
   def from_db(
       cls,
       file:str,
-      db:str | os.PathLike[str] | None=None,
+      db:DatabasePaths=None,
       unit:str | None=None,
       kind:str | None=None,
       verbose:bool=True,
@@ -143,13 +145,14 @@ class Material(xser.SpecNode):
 
     Args:
       file: material record name in ``material/name`` form
-      db: database root, if None, use the bundled JSON database
+      db: custom JSON database directory, or several in priority order,
+        searched before the vendor database
       unit: frequency unit, if None, use the unit in the file
       kind: material property, if None, use the property in the file
       verbose: whether to print the material name
     '''
-    db_path = None if db is None else os.fspath(db)
-    f, re, im, raw_unit, raw_kind, name = _load_material_data(file, db_path)
+    db_paths = tuple(os.fspath(path) for path in database_paths(db))
+    f, re, im, raw_unit, raw_kind, name = _load_material_data(file, db_paths)
     unit = raw_unit if unit is None else unit
     kind = raw_kind if kind is None else kind
 
