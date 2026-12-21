@@ -46,7 +46,7 @@ N_{\mathrm{pseudo}}=\sqrt{\varepsilon_{\mathrm{pseudo}}}.
 $$
 
 The implementation chooses the sign of the square root so that
-$|\operatorname{Im}(N_{\mathrm{pseudo}})\geq0$. The incident medium is air
+$|\mathrm{Im}(N_{\mathrm{pseudo}})\geq0$. The incident medium is air
 by default (`ambient_index=1.0`).
 
 ```python

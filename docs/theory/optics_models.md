@@ -124,59 +124,76 @@ Let $c_0,c_1,\ldots$ denote the ordered coefficients and $\lambda$ the
 wavelength in the coefficient unit. Formulae are evaluated as follows:
 
 1. **Formula 1 (Sellmeier-type)**:
-   $$
+
+   ```math
    n^2=1+c_0+\sum_{j=1,3,\ldots}
    \frac{c_j\lambda^2}{\lambda^2-c_{j+1}^2}.
-   $$
+   ```
+
 2. **Formula 2 (Sellmeier-type)**:
-   $$
+
+   ```math
    n^2=1+c_0+\sum_{j=1,3,\ldots}
    \frac{c_j\lambda^2}{\lambda^2-c_{j+1}}.
-   $$
+   ```
+
 3. **Formula 3 (power series for $n^2$)**:
-   $$
+
+   ```math
    n^2=c_0+\sum_{j=1,3,\ldots}c_j\lambda^{c_{j+1}}.
-   $$
+   ```
+
 4. **Formula 4 (Sellmeier terms and power terms for $n^2$)**:
-   $$
+
+   ```math
    n^2=c_0+
    \sum_{j\in\{1,5\}}
    \frac{c_j\lambda^{c_{j+1}}}
    {\lambda^2-c_{j+2}^{c_{j+3}}}
    +\sum_{j=9,11,\ldots}c_j\lambda^{c_{j+1}}.
-   $$
+   ```
+
    The first sum uses complete four-coefficient blocks after $c_0$;
    additional pairs beginning at $c_9$ are power terms.
 5. **Formula 5 (power series for $n$)**:
-   $$
+
+   ```math
    n=c_0+\sum_{j=1,3,\ldots}c_j\lambda^{c_{j+1}}.
-   $$
+   ```
+
 6. **Formula 6 (inverse-wavelength terms for $n$)**:
-   $$
+
+   ```math
    n=1+c_0+\sum_{j=1,3,\ldots}
    \frac{c_j}{c_{j+1}-\lambda^{-2}}.
-   $$
+   ```
+
 7. **Formula 7 (Sellmeier-type expansion for $n$)**:
-   $$
+
+   ```math
    n=c_0+\frac{c_1}{\lambda^2-0.028}
    +\frac{c_2}{(\lambda^2-0.028)^2}
    +\sum_{j=3}^{m} c_j\lambda^{2(j-2)}.
-   $$
+   ```
+
    The constant `0.028` is used as written in the formula's wavelength-unit
    convention; the bundled RefractiveIndex.INFO records use micrometres.
 8. **Formula 8 (Lorentz-Lorenz form)**: define
-   $$
+
+   ```math
    R=c_0+\frac{c_1\lambda^2}{\lambda^2-c_2}
    +c_3\lambda^2,
    \qquad
    n^2=\frac{1+2R}{1-R}.
-   $$
+   ```
+
 9. **Formula 9 (resonance form)**:
-   $$
+
+   ```math
    n^2=c_0+\frac{c_1}{\lambda^2-c_2}
    +\frac{c_3(\lambda-c_4)}
    {(\lambda-c_4)^2+c_5}.
-   $$
+   ```
 
 For formulae that define $n^2$, XMDM takes the complex square root. The
 formula number, coefficient vector, and wavelength unit must match the source

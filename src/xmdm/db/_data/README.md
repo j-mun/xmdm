@@ -119,6 +119,7 @@ For a Drude model,
 $$
   \varepsilon(\omega) = \varepsilon_\infty - \frac{\omega_p^2}{\omega^2 + i \gamma \omega}
 $$
+
 where 
   $\varepsilon_\infty = \varepsilon(\omega \to \infty)$ is the high-frequency permittivity,
   $\omega_p$ is the plasma frequency,
@@ -152,6 +153,7 @@ For a (Drude-)Lorentz model,
 $$
   \varepsilon(\omega) = \varepsilon_\infty + \sum_j \frac{f_j\omega_p^2}{\omega_{0,j}^2 - \omega^2 - i \gamma_j \omega}
   $$
+
   where 
     $\varepsilon_\infty$ is the high-frequency permittivity,
     $\omega_p$ is the shared plasma frequency,
@@ -181,6 +183,7 @@ For a Sellmeier model,
 $$
   n^2(\lambda) = 1 + \sum_i \frac{B_i \lambda^2}{\lambda^2 - C_i}
 $$
+
 where 
   $B_i$ and $C_i$ are the Sellmeier coefficients,
   $\lambda$ is the wavelength.
@@ -211,6 +214,7 @@ For a Cauchy model,
 $$
   n(\lambda) = A + \frac{B}{\lambda^2} + \frac{C}{\lambda^4}
 $$
+
 where 
   $A$, $B$, and $C$ are the Cauchy coefficients,
   $\lambda$ is the wavelength.

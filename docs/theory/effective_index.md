@@ -49,6 +49,7 @@ $$
   A=\frac{(1+r_1)(1-r_2)+t_{12}t_{21}}{2t_{21}},\qquad
   B=\frac{(1+r_1)(1+r_2)-t_{12}t_{21}}{2t_{21}},
 $$
+
 $$
   C=\frac{(1-r_1)(1-r_2)-t_{12}t_{21}}{2t_{21}},\qquad
   D=\frac{(1-r_1)(1+r_2)+t_{12}t_{21}}{2t_{21}}.
@@ -77,6 +78,7 @@ n_{\mathrm{eff}}=\frac{\delta_{\mathrm{selected}}}{k_0d},
 \qquad
 z_{\mathrm{eff}}=\sqrt{\frac{B}{C}},
 $$
+
 $$
 \varepsilon_{\mathrm{eff}}=\frac{n_{\mathrm{eff}}}{z_{\mathrm{eff}}},
 \qquad

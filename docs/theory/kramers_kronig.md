@@ -16,6 +16,7 @@ $$
 \int_{-\infty}^{\infty}
 \frac{\chi_2(\Omega)}{\Omega-\omega}\,d\Omega,
 $$
+
 $$
 \chi_2(\omega)=-\frac{1}{\pi}\,\mathcal{P}
 \int_{-\infty}^{\infty}
@@ -31,6 +32,7 @@ $$
 \int_0^\infty
 \frac{\Omega\chi_2(\Omega)}{\Omega^2-\omega^2}\,d\Omega,
 $$
+
 $$
 \chi_2(\omega)=-\frac{2\omega}{\pi}\,\mathcal{P}
 \int_0^\infty
@@ -50,6 +52,7 @@ $$
 n(\omega)-1=\frac{2}{\pi}\,\mathcal{P}\int_0^\infty
 \frac{\Omega k(\Omega)}{\Omega^2-\omega^2}\,d\Omega,
 $$
+
 $$
 k(\omega)=-\frac{2\omega}{\pi}\,\mathcal{P}\int_0^\infty
 \frac{n(\Omega)-1}{\Omega^2-\omega^2}\,d\Omega.
