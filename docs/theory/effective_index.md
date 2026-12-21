@@ -45,45 +45,45 @@ normal incidence, and a consistent calibration/reference-plane convention.
 Let $r_1=S_{11}$, $t_{21}=S_{21}$, $r_2=S_{22}$, and $t_{12}=S_{12}$.
 The implementation forms:
 
-$$
+```math
   A=\frac{(1+r_1)(1-r_2)+t_{12}t_{21}}{2t_{21}},\qquad
   B=\frac{(1+r_1)(1+r_2)-t_{12}t_{21}}{2t_{21}},
-$$
+```
 
-$$
+```math
   C=\frac{(1-r_1)(1-r_2)-t_{12}t_{21}}{2t_{21}},\qquad
   D=\frac{(1-r_1)(1+r_2)+t_{12}t_{21}}{2t_{21}}.
-$$
+```
 
 The slab phase is obtained from the transfer-matrix trace:
 
-$$
+```math
 \delta=\cos^{-1}\left(\frac{A+D}{2}\right).
-$$
+```
 
 The implementation selects the sign with non-negative imaginary part,
 optionally unwraps the real phase along the last axis, and adds the integer
 branch offset:
 
-$$
+```math
 \delta_{\text{selected}}=\delta+2\pi m,
 \qquad m=\texttt{branch}.
-$$
+```
 
 With vacuum wavenumber $k_0=2\pi/\lambda_0$ and thickness $d$, the
 effective parameters returned by the function are:
 
-$$
+```math
 n_{\mathrm{eff}}=\frac{\delta_{\mathrm{selected}}}{k_0d},
 \qquad
 z_{\mathrm{eff}}=\sqrt{\frac{B}{C}},
-$$
+```
 
-$$
+```math
 \varepsilon_{\mathrm{eff}}=\frac{n_{\mathrm{eff}}}{z_{\mathrm{eff}}},
 \qquad
 \mu_{\mathrm{eff}}=n_{\mathrm{eff}}z_{\mathrm{eff}}.
-$$
+```
 
 The impedance square-root sign is selected so that its real part is
 non-negative. These definitions use relative effective $\varepsilon$ and

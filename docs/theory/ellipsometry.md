@@ -9,9 +9,9 @@ inversion of one bare interface.
 
 Using the convention
 
-$$
+```math
 \rho=\frac{r_p}{r_s}=\tan(\Psi)e^{i\Delta},
-$$
+```
 
 the measured angles are $\Psi=\arctan|\rho|$ and
 $\Delta=\arg(\rho)$. The default input angle unit is degrees; pass
@@ -32,18 +32,18 @@ expression, and works pointwise with broadcast-compatible JAX arrays.
 For an isotropic, semi-infinite sample with a known real ambient refractive
 index $n_0$, incidence angle $\theta$, and no intervening films, define
 
-$$
+```math
 q=\frac{1-\rho}{1+\rho}.
-$$
+```
 
 The pseudo-dielectric function is
 
-$$
+```math
 \varepsilon_{\mathrm{pseudo}}=
 n_0^2\sin^2\theta\left(1+\tan^2\theta\,q^2\right),
 \qquad
 N_{\mathrm{pseudo}}=\sqrt{\varepsilon_{\mathrm{pseudo}}}.
-$$
+```
 
 The implementation chooses the sign of the square root so that
 $|\mathrm{Im}(N_{\mathrm{pseudo}})\geq0$. The incident medium is air

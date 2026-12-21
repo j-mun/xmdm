@@ -40,7 +40,7 @@ JAX transformations such as `jit` and `grad`.
 
 For complex refractive index $N=n+ik$, the stored `n`/`nk` convention is
 `re = n` and `im = k`. The corresponding relative permittivity is
-$\varepsilon=N^2=(n^2-k^2)+i\,2nk$. The `k` and `n2` property tables are
+$`\varepsilon=N^2=(n^2-k^2)+i\,2nk`$. The `k` and `n2` property tables are
 not interchangeable with $N$ or $\varepsilon$.
 
 Nonlinear `n2` records and their catalog references use `physics="nlo"`,
@@ -53,12 +53,12 @@ linear refractive index.
 `Drude` models a free-carrier contribution. Its energy variable and parameters
 are in eV:
 
-$$
+```math
 \varepsilon(E)=\varepsilon_\infty-
 \frac{E_p^2}{E^2+i\Gamma E},
 \qquad
 N(E)=\sqrt{\varepsilon(E)}.
-$$
+```
 
 Here $E_p$ is the plasma energy and $\Gamma$ is the damping energy.
 `Drude.from_params(eps_inf, omega_p, gamma)` creates a model;
@@ -68,13 +68,13 @@ Here $E_p$ is the plasma energy and $\Gamma$ is the damping energy.
 
 The implemented `Lorentz` model sums one or more damped oscillators:
 
-$$
+```math
 \varepsilon(E)=\varepsilon_\infty+
 \sum_j \frac{f_j E_p^2}
 {E_{0,j}^2-E^2-i\Gamma_j E},
 \qquad
 N(E)=\sqrt{\varepsilon(E)}.
-$$
+```
 
 All energies are in eV. The scalar $E_p$ is shared by the oscillators;
 $f_j$, $E_{0,j}$, and $\Gamma_j$ are one-dimensional arrays of matching
@@ -87,10 +87,10 @@ Drude term.
 
 `Sellmeier` is a lossless wavelength dispersion model:
 
-$$
+```math
 n^2(\lambda)=1+\sum_j
 \frac{B_j\lambda^2}{\lambda^2-C_j}.
-$$
+```
 
 The wavelength is converted to the model's `unit` (default `um`). $B_j$ is
 dimensionless and $C_j$ has units of the model wavelength squared. The
@@ -102,9 +102,9 @@ $n^2$, which allows evaluation when the radicand is negative.
 
 `Cauchy` models refractive index directly:
 
-$$
+```math
 n(\lambda)=A+\frac{B}{\lambda^2}+\frac{C}{\lambda^4}.
-$$
+```
 
 The wavelength is converted to the coefficient unit (default `um`); $B$
 and $C$ therefore carry units of wavelength squared and wavelength to the
@@ -125,75 +125,43 @@ wavelength in the coefficient unit. Formulae are evaluated as follows:
 
 1. **Formula 1 (Sellmeier-type)**:
 
-   ```math
-   n^2=1+c_0+\sum_{j=1,3,\ldots}
-   \frac{c_j\lambda^2}{\lambda^2-c_{j+1}^2}.
-   ```
+   $`\displaystyle n^2=1+c_0+\sum_{j=1,3,\ldots} \frac{c_j\lambda^2}{\lambda^2-c_{j+1}^2}.`$
 
 2. **Formula 2 (Sellmeier-type)**:
 
-   ```math
-   n^2=1+c_0+\sum_{j=1,3,\ldots}
-   \frac{c_j\lambda^2}{\lambda^2-c_{j+1}}.
-   ```
+   $`\displaystyle n^2=1+c_0+\sum_{j=1,3,\ldots} \frac{c_j\lambda^2}{\lambda^2-c_{j+1}}.`$
 
 3. **Formula 3 (power series for $n^2$)**:
 
-   ```math
-   n^2=c_0+\sum_{j=1,3,\ldots}c_j\lambda^{c_{j+1}}.
-   ```
+   $`\displaystyle n^2=c_0+\sum_{j=1,3,\ldots}c_j\lambda^{c_{j+1}}.`$
 
 4. **Formula 4 (Sellmeier terms and power terms for $n^2$)**:
 
-   ```math
-   n^2=c_0+
-   \sum_{j\in\{1,5\}}
-   \frac{c_j\lambda^{c_{j+1}}}
-   {\lambda^2-c_{j+2}^{c_{j+3}}}
-   +\sum_{j=9,11,\ldots}c_j\lambda^{c_{j+1}}.
-   ```
+   $`\displaystyle n^2=c_0+ \sum_{j\in\{1,5\}} \frac{c_j\lambda^{c_{j+1}}} {\lambda^2-c_{j+2}^{c_{j+3}}} +\sum_{j=9,11,\ldots}c_j\lambda^{c_{j+1}}.`$
 
    The first sum uses complete four-coefficient blocks after $c_0$;
    additional pairs beginning at $c_9$ are power terms.
 5. **Formula 5 (power series for $n$)**:
 
-   ```math
-   n=c_0+\sum_{j=1,3,\ldots}c_j\lambda^{c_{j+1}}.
-   ```
+   $`\displaystyle n=c_0+\sum_{j=1,3,\ldots}c_j\lambda^{c_{j+1}}.`$
 
 6. **Formula 6 (inverse-wavelength terms for $n$)**:
 
-   ```math
-   n=1+c_0+\sum_{j=1,3,\ldots}
-   \frac{c_j}{c_{j+1}-\lambda^{-2}}.
-   ```
+   $`\displaystyle n=1+c_0+\sum_{j=1,3,\ldots} \frac{c_j}{c_{j+1}-\lambda^{-2}}.`$
 
 7. **Formula 7 (Sellmeier-type expansion for $n$)**:
 
-   ```math
-   n=c_0+\frac{c_1}{\lambda^2-0.028}
-   +\frac{c_2}{(\lambda^2-0.028)^2}
-   +\sum_{j=3}^{m} c_j\lambda^{2(j-2)}.
-   ```
+   $`\displaystyle n=c_0+\frac{c_1}{\lambda^2-0.028} +\frac{c_2}{(\lambda^2-0.028)^2} +\sum_{j=3}^{m} c_j\lambda^{2(j-2)}.`$
 
    The constant `0.028` is used as written in the formula's wavelength-unit
    convention; the bundled RefractiveIndex.INFO records use micrometres.
 8. **Formula 8 (Lorentz-Lorenz form)**: define
 
-   ```math
-   R=c_0+\frac{c_1\lambda^2}{\lambda^2-c_2}
-   +c_3\lambda^2,
-   \qquad
-   n^2=\frac{1+2R}{1-R}.
-   ```
+   $`\displaystyle R=c_0+\frac{c_1\lambda^2}{\lambda^2-c_2} +c_3\lambda^2, \qquad n^2=\frac{1+2R}{1-R}.`$
 
 9. **Formula 9 (resonance form)**:
 
-   ```math
-   n^2=c_0+\frac{c_1}{\lambda^2-c_2}
-   +\frac{c_3(\lambda-c_4)}
-   {(\lambda-c_4)^2+c_5}.
-   ```
+   $`\displaystyle n^2=c_0+\frac{c_1}{\lambda^2-c_2} +\frac{c_3(\lambda-c_4)} {(\lambda-c_4)^2+c_5}.`$
 
 For formulae that define $n^2$, XMDM takes the complex square root. The
 formula number, coefficient vector, and wavelength unit must match the source
