@@ -86,3 +86,6 @@ Python code follows [docs/STYLE.md](docs/STYLE.md).
 temporary development data: `devel/refs/` (papers and other documents) and
 `devel/PLAN.md` (development plans and status). Both are git-ignored and
 may be absent; do not make tracked docs or code depend on them.
+`devel/` is also a local-only git repo with no remote; commit plans and notes there. Put
+large or temporary files generated during development or tests in `devel/cache/` (create
+it if missing), which that repo ignores.
