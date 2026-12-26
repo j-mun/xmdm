@@ -27,7 +27,7 @@ and record references. Each reference points to one record JSON file, whose
 `model` field specifies how its `data` is represented. The database has no
 separate directory per model.
 
-See the [database schema reference](../../src/xmdm/db/_data/README.md) for
+See the [database schema reference](../../../src/xmdm/db/_data/README.md) for
 fuller model payload examples and provenance fields.
 
 ## Select and load records
@@ -38,10 +38,10 @@ records come from the vendor database.
 ```python
 from xmdm import Material, RefractiveIndexFormula
 
-silver = Material.from_db("Ag/Johnson", unit="nm", kind="n", verbose=False)
-formula = RefractiveIndexFormula.from_db("SiO2/Malitson")
+silver = Material.from_db('Ag/Johnson', unit='nm', kind='n', verbose=False)
+formula = RefractiveIndexFormula.from_db('SiO2/Malitson')
 
-print(Material.avail("Ag"))  # available tabulated records for silver
+print(Material.avail('Ag'))  # available tabulated records for silver
 print(RefractiveIndexFormula.avail())
 ```
 
@@ -59,13 +59,13 @@ fallback, so a custom database only needs the records it adds or replaces:
 ```python
 from xmdm import Material, available_materials, load_catalog
 
-custom = "/path/to/my-database"
-mine = Material.from_db("ColorFilter/Model-Red", db=custom)  # custom record
-silver = Material.from_db("Ag/Johnson", db=custom)  # not in custom: vendor
-both = Material.from_db("Si/Mine", db=[custom, "/path/to/lab-database"])
+custom = '/path/to/my-database'
+mine = Material.from_db('ColorFilter/Model-Red', db=custom)  # custom record
+silver = Material.from_db('Ag/Johnson', db=custom)  # not in custom: vendor
+both = Material.from_db('Si/Mine', db=[custom, '/path/to/lab-database'])
 
 print(available_materials(db=custom))  # vendor and custom materials
-print(load_catalog(db=custom)["Ag"]["records"][0]["database"])  # "vendor"
+print(load_catalog(db=custom)['Ag']['records'][0]['database'])  # "vendor"
 ```
 
 - A custom record replaces a vendor record with the same material, model, and
@@ -187,7 +187,7 @@ reports the malformed list rather than guessing a missing value.
 
 ## Example custom database: color filter models
 
-The test custom database, [`tests/custom-db`](../../tests/custom-db), is not
+The test custom database, [`tests/custom-db`](../../../tests/custom-db), is not
 part of the vendor database. Besides a synthetic `Example` material, its
 `ColorFilter` material (alias `CF`) holds three synthetic records,
 `ColorFilter/Model-Red`, `ColorFilter/Model-Green`, and

@@ -5,17 +5,17 @@
 Load Johnson and Christy silver data and interpolate its refractive index:
 
 ```python
-import jax.numpy as jnp
+import jax.numpy as jp
 
 from xmdm import Material
 
-silver = Material.from_db("Ag/Johnson", unit="nm", kind="n", verbose=False)
-wavelength_nm = jnp.array([450.0, 550.0, 650.0])
+silver = Material.from_db('Ag/Johnson', unit='nm', kind='n', verbose=False)
+wavelength_nm = jp.array([450.0, 550.0, 650.0])
 index = silver.interp(
   wavelength_nm,
-  unit="nm",
-  kind="n",
-  interp="cubic",
+  unit='nm',
+  kind='n',
+  interp='cubic',
 )
 ```
 
@@ -46,15 +46,15 @@ Each model can be built from parameters or loaded from the vendor database:
 ```python
 from xmdm import Drude
 
-silver_model = Drude.from_db("Ag/Ordal")
-epsilon = silver_model.eps(2.0, unit="eV")
+silver_model = Drude.from_db('Ag/Ordal')
+epsilon = silver_model.eps(2.0, unit='eV')
 ```
 
 `RefractiveIndexFormula` evaluates analytic formulae 1–9 used by
 RefractiveIndex.INFO, preserving the original coefficient order and optional
 wavelength range. Its wavelength units default to micrometres.
 
-See the [optical model guide](../theory/optics_models.md) for equations and
+See the [optical model guide](../../../docs/theory/optics_models.md) for equations and
 parameter conventions.
 
 ## Custom databases
@@ -65,17 +65,17 @@ record with the same material, model, and name replaces the vendor one:
 
 ```python
 silicon = Material.from_db(
-    "Si/custom-record",
-    db="/path/to/material-database",
-    unit="um",
+  'Si/custom-record',
+  db='/path/to/material-database',
+  unit='um',
 )
 ```
 
 Create an empty custom database with `xmdm init DIR` and check it with
 `xmdm verify --db DIR`. A small synthetic database with tabulated, Cauchy, and
 color filter model records is available in
-[tests/custom-db](../../tests/custom-db). It is exercised by
-[test_custom_db.py](../../tests/test_custom_db.py), including material/source
+[tests/custom-db](../../../tests/custom-db). It is exercised by
+[test_custom_db.py](../../../tests/test_custom_db.py), including material/source
 availability, alias lookup, interpolation, unit conversion, vendor fallback and
 overrides, and missing-record errors.
 
@@ -84,7 +84,7 @@ linear optical data and `"physics": "nlo"` for tabulated nonlinear `n2`
 coefficients. This metadata leaves room for future thermal or other material
 properties. The vendor RefractiveIndex.INFO data is a static, one-time import,
 not a continuously synchronized database.
-See the [database schema](../../src/xmdm/db/_data/README.md) for the JSON
+See the [database schema](../../../src/xmdm/db/_data/README.md) for the JSON
 layout. The [database guide](database.md) explains the vendor and custom
 databases, lookup, and provenance.
 
@@ -93,11 +93,11 @@ databases, lookup, and provenance.
 `ellipsometry_rho()`, `ellipsometry_index()`, and
 `retrieve_sparameters()` provide JAX-compatible conversions and pointwise
 retrieval of optical properties from measured data. See the guides for
-[ellipsometry](../theory/ellipsometry.md),
-[S-parameter effective index](../theory/effective_index.md), and the
-[Kramers-Kronig relations](../theory/kramers_kronig.md).
+[ellipsometry](../../../docs/theory/ellipsometry.md),
+[S-parameter effective index](../../../docs/theory/effective_index.md), and the
+[Kramers-Kronig relations](../../../docs/theory/kramers_kronig.md).
 
-An executed notebook version is in [demo/tutorials.ipynb](../../demo/tutorials.ipynb).
+An executed notebook version is in [demo/tutorials.ipynb](../../../demo/tutorials.ipynb).
 
 ## Tests
 

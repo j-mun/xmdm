@@ -2,6 +2,16 @@
 
 This file provides guidance to AI coding agents (Claude Code, Codex, GitHub Copilot, ...) when working with code in this repository. It is the single source of agent guidance: `CLAUDE.md` and `.github/copilot-instructions.md` only point here.
 
+## Package usage
+
+Before adding a helper or calling an unfamiliar API, consult the
+[XMDM skill](skills/xmdm/SKILL.md) for existing features,
+examples and pitfalls. The skill's `references/` directory is the canonical
+public API documentation. Update the docstring and guide when an API changes.
+Link new capabilities from the compact skill index. Put each runnable example
+in its own file under `examples/`, follow `docs/STYLE.md` and run it before
+publishing. Keep derivations in `docs/theory/` and benchmarks in `docs/bench/`.
+
 ## Repository structure
 
 `xmdm` is a Python API: JAX-compatible optical models, tabulated material
@@ -71,7 +81,7 @@ source checkout refuses to read a stale vendor database until `./build.sh` runs.
 
 - `README.md`: short description, installation and features only, linking into `docs/`.
 - `docs/theory/`: optical models, ellipsometry, S-parameter effective index and
-  Kramers-Kronig background. `docs/api/`: tutorial and database guide.
+  Kramers-Kronig background. `skills/xmdm/references/`: tutorial and database guide.
 - `docs/bench/`: benchmarks (none recorded yet). `demo/`: notebooks.
 
 Update the relevant docs when behavior or schemas change.
