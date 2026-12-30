@@ -29,7 +29,7 @@ Install `xmdm` first, then the server's development and interface extras:
 
 ```bash
 python -m pip install ../xmdm
-python -m pip install '.[dev,all]'
+python -m pip install '.[dev]'
 python -m pytest
 python -m pytest tests/test_cli.py::test_verify_command_uses_custom_database
 ```
@@ -80,3 +80,6 @@ Python code follows [docs/STYLE.md](docs/STYLE.md).
 `devel/` holds temporary development data: `devel/refs/` (papers and other
 documents) and `devel/PLAN.md` (development plans and status). It is
 git-ignored and may be absent; do not make tracked docs or code depend on it.
+`devel/` is also a local-only git repo with no remote; commit plans and notes
+there. Put large or temporary files generated during development or tests in
+`devel/cache/` (create it if missing), which that repo ignores.

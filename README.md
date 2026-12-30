@@ -17,7 +17,7 @@ From a source checkout, install `xmdm` first:
 
 ```bash
 python -m pip install ../xmdm
-python -m pip install '.[dev,all]'
+python -m pip install '.[dev]'
 ```
 
 ## Features

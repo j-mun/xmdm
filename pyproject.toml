@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "xmdm-server"
-version = "2026.3"
+dynamic = ["version"]
 description = "HTTP, MCP, and CLI services for XMDM material databases"
 readme = "README.md"
 requires-python = ">=3.13"
@@ -33,6 +33,9 @@ xmdm-server = "xmdm_server.cli:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
+
+[tool.setuptools.dynamic]
+version = { attr = "xmdm_server.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
