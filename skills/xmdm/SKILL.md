@@ -13,6 +13,7 @@ simulation so another run can reproduce the same material.
 
 - [Tabulated materials, units and interpolation](references/material.md#api) · [Pitfalls](references/material.md#common-pitfalls)
 - [Dispersion models, custom data and parameter retrieval](references/retrieval.md#api) · [Pitfalls](references/retrieval.md#common-pitfalls)
+- [Kramers-Kronig transforms for sampled spectra](references/kramers_kronig.md#api)
 
 ## Detailed guides
 

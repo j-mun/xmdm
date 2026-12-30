@@ -23,7 +23,7 @@ rapidly at high frequency, the full-frequency relations are
 \frac{\chi_1(\Omega)}{\Omega-\omega}\,d\Omega.
 ```
 
-$\mathcal{P}$ denotes a Cauchy principal value. For a real time-domain
+$\mathcal{P}$ denotes a Cauchy principal value. For a real time-domain response,
 $\chi_1$ is even and $\chi_2$ is odd. For positive
 $\omega$, this gives
 
@@ -77,10 +77,13 @@ careful treatment of the principal-value singularity, and consistent unit
 conversion. Baseline offsets, measurement noise, and unmeasured resonances can
 strongly affect the inferred result.
 
-## XMDM implementation status
+## Numerical transforms in XMDM
 
-The current `xmdm.kk` module is a placeholder and exposes no numerical KK
-transform or validation function. The equations here are theoretical
-background only. `Drude`, `Lorentz`, and the other dispersion models evaluate
-their supplied expressions; they do not automatically enforce KK
-consistency on arbitrary tabulated data.
+`xmdm.kk` integrates a piecewise-linear input spectrum over the sampled band.
+It evaluates the principal value analytically, including when the pole lies at
+an interior sample. Both transforms take the decaying part of the input to be
+zero outside the band. Unmeasured absorption and dispersion can therefore
+affect the result even inside the band.
+
+See the [Kramers-Kronig API guide](../../skills/xmdm/references/kramers_kronig.md)
+for the frequency grid, high-frequency reference and endpoint behavior.
