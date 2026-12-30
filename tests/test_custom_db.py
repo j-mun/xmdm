@@ -14,6 +14,7 @@ from xmdm import (
   available_records,
   load_catalog,
   load_index,
+  load_physics_catalog,
   load_record,
   validate_record_data,
   verify_database,
@@ -54,7 +55,7 @@ def _tabulated(record_id:str, name:str, values:list[float]) -> dict:
 
 @pytest.fixture
 def empty_db(tmp_path:Path) -> Path:
-  assert cli(['init', str(tmp_path / 'db')]) == 0
+  assert cli(['init', '--legacy', str(tmp_path / 'db')]) == 0
   return tmp_path / 'db'
 
 
@@ -254,7 +255,7 @@ def test_custom_material_names_take_priority_over_vendor_aliases(empty_db:Path):
 def test_earlier_custom_databases_take_priority(tmp_path:Path):
   first, second = tmp_path / 'first', tmp_path / 'second'
   for root, value in ((first, 1.0), (second, 2.0)):
-    assert cli(['init', str(root)]) == 0
+    assert cli(['init', '--legacy', str(root)]) == 0
     _write_record(
       root, 'Glass', _tabulated(
         f'00000000-0000-4000-8000-00000000000{int(value)}', 'test', [value, value],
@@ -306,7 +307,7 @@ def test_cli_init_and_verify(tmp_path:Path, capsys):
   database = tmp_path / 'db'
   assert cli(['init', str(database)]) == 0
   assert json.loads((database / 'index.json').read_text(encoding='utf-8')) == {
-    'schema_version': '1', 'materials': {},
+    'schema_version': '2', 'materials': {}, 'physics': {},
   }
   assert cli(['init', str(database)]) == 2
   assert 'non-empty' in capsys.readouterr().err
@@ -316,3 +317,62 @@ def test_cli_init_and_verify(tmp_path:Path, capsys):
   report = json.loads(capsys.readouterr().out)
   assert report['valid'] is False
   assert cli(['verify', '--no-vendor']) == 2
+
+
+def test_migrate_custom_database(tmp_path:Path):
+  destination = tmp_path / 'v2'
+  assert cli(['migrate', str(CUSTOM_DB), str(destination)]) == 0
+  root, index = load_index(destination, raw=True)
+  assert index['schema_version'] == '2'
+  assert 'records' not in index['materials']['Example']
+  assert verify_database(destination, vendor=False)['checked'] == 5
+  assert verify_database(destination, vendor=False)['valid']
+  group = load_physics_catalog(destination, vendor=False)['optics']
+  for material_id, entry in group.items():
+    for reference in entry['records']:
+      assert reference['path'] == f'optics/{material_id}/{reference["id"]}.json'
+      assert (root / reference['path']).is_file()
+      assert load_record(reference['id'], db=destination, vendor=False) == load_record(
+        f'{material_id}/{reference["name"]}', reference['model'], CUSTOM_DB, vendor=False,
+      )
+  assert cli(['migrate', str(CUSTOM_DB), str(destination)]) == 2
+
+
+def test_physics_is_part_of_lookup_and_override_identity(empty_db:Path, tmp_path:Path):
+  optics = _tabulated(SILVER_JOHNSON, 'Test', [1.0, 2.0])
+  nonlinear = _tabulated('1d9ba5e4-0a4f-4a0c-9d61-6f3b1b2cb8a1', 'Test', [3.0, 4.0])
+  nonlinear['physics'] = 'nlo'
+  nonlinear['data']['type'] = 'n2'
+  _write_record(empty_db, 'Glass', optics, {'name': 'glass', 'aliases': ['glass alias']})
+  _write_record(empty_db, 'Glass', nonlinear, {'name': 'glass'})
+  destination = tmp_path / 'v2'
+  assert cli(['migrate', str(empty_db), str(destination)]) == 0
+  assert verify_database(destination, vendor=False)['valid']
+  assert available_records('glass alias', db=destination, physics='nlo') == ['Test']
+  assert load_record('nlo/glass alias/Test', db=destination)[0] == nonlinear
+  assert load_record('optics/Glass/Test', db=destination)[0] == optics
+  linear = Material.from_db('Glass/Test', db=destination, verbose=False)
+  kerr = Material.from_db('Glass/Test', db=destination, physics='nlo', verbose=False)
+  assert linear.kind == 'n'
+  assert kerr.kind == 'n2'
+  assert Material.from_db('nlo/Glass/Test', db=destination, verbose=False).kind == 'n2'
+  assert Material.from_db(nonlinear['id'], db=destination, verbose=False).kind == 'n2'
+  with pytest.raises(ValueError, match='ambiguous'):
+    load_record('Glass/Test', 'tabulated', destination)
+
+  override = tmp_path / 'override'
+  assert cli(['init', '--legacy', str(override)]) == 0
+  optics['data']['re'] = [5.0, 6.0]
+  _write_record(override, 'Glass', optics, {'name': 'glass'})
+  assert load_record('optics/Glass/Test', db=[override, destination])[0] == optics
+  assert load_record('nlo/Glass/Test', db=[override, destination])[0] == nonlinear
+  optics['physics'] = 'nlo'
+  _write_record(override, 'Other', optics, {'name': 'other'})
+  # Keep each database valid on its own and trigger the conflict across sources.
+  (override / 'Glass' / f'{optics["id"]}.json').unlink()
+  index_path = override / 'index.json'
+  index = json.loads(index_path.read_text(encoding='utf-8'))
+  del index['materials']['Glass']
+  index_path.write_text(json.dumps(index), encoding='utf-8')
+  report = verify_database([override, destination], vendor=False)
+  assert 'shared across physics' in report['errors'][0]['error']

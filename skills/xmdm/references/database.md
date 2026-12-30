@@ -2,53 +2,51 @@
 
 xmdm reads two kinds of material databases:
 
-- The **vendor database** ships with xmdm as a read-only SQLite file,
-  `xmdm/db/vendor.sqlite`. It is always available. Its source is a
-  material-first JSON catalog in the repository, `src/xmdm/db/_data/`, which
-  `./build.sh` and `pip install` pack into SQLite; installed packages contain
-  only the SQLite file.
-- **Custom databases** are material-first JSON directories, such as your own
-  measurements or models, selected with `db=`.
+- The **vendor database** ships with xmdm as read-only SQLite. The
+  physics-first JSON source in `src/xmdm/db/_data/` is packed by
+  `./build.sh` and `pip install`.
+- **Custom databases** are JSON directories selected with `db=`. XMDM
+  reads physics-first v2 indexes and material-first v1 indexes.
 
-Both use the same material-first JSON layout:
+A v2 database stores each record under its physics group and material ID.
 
 ```text
 my-database/
   index.json
-  Ag/
-    <record-uuid>.json
-  Si/
-    <record-uuid>.json
+  optics/Ag/<record-uuid>.json
+  nlo/Au/<record-uuid>.json
 ```
 
-Each top-level material key is a stable identifier (usually a chemical
-formula or element symbol). The catalog entry provides a display name, aliases,
-and record references. Each reference points to one record JSON file, whose
-`model` field specifies how its `data` is represented. The database has no
-separate directory per model.
-
-See the [database schema reference](../../../src/xmdm/db/_data/README.md) for
-fuller model payload examples and provenance fields.
+See the [database schema reference](../../../src/xmdm/db/_data/README.md)
+for model payloads and provenance.
 
 ## Select and load records
 
-Pass a material/record selector to the relevant model loader. Without `db`,
+Pass a physics/material/record selector to the relevant model loader. Without `db`,
 records come from the vendor database.
 
 ```python
-from xmdm import Material, RefractiveIndexFormula
+from xmdm import Material, RefractiveIndexFormula, load_physics_catalog, load_record
 
-silver = Material.from_db('Ag/Johnson', unit='nm', kind='n', verbose=False)
-formula = RefractiveIndexFormula.from_db('SiO2/Malitson')
+silver = Material.from_db('optics/Ag/Johnson', unit='nm', kind='n', verbose=False)
+formula = RefractiveIndexFormula.from_db('optics/SiO2/Malitson')
 
 print(Material.avail('Ag'))  # available tabulated records for silver
 print(RefractiveIndexFormula.avail())
+record, material_name = load_record('optics/Ag/Rakic', model='lorentz')
+nonlinear_materials = load_physics_catalog()['nlo']
 ```
 
-The record selector is `material/name`, not a path to the JSON file. Use
-`Material.avail()` or a model's `avail()` method to list matching materials
-and records. Each `from_db()` validates the record structure before creating
-the model.
+The last component is the record name, such as `Johnson`. The model
+identifies its representation, such as `tabulated` or `lorentz`. When a
+name matches multiple representations, pass `model=` or use the record UUID.
+Model classes supply their own representation filter. Both `material/name`
+and UUID selectors are supported by `load_record()` and model loaders.
+
+`load_catalog(physics='nlo')` returns a material-keyed catalog for one
+domain. `load_physics_catalog()` groups the merged catalog by physics,
+then material ID. `available_materials()`, `available_model_materials()`,
+and `available_records()` also accept `physics=`.
 
 ## Custom databases and the vendor fallback
 
@@ -68,8 +66,8 @@ print(available_materials(db=custom))  # vendor and custom materials
 print(load_catalog(db=custom)['Ag']['records'][0]['database'])  # "vendor"
 ```
 
-- A custom record replaces a vendor record with the same material, model, and
-  name, or with the same UUID. The replacement is silent; `xmdm verify --db`
+- A custom record replaces a vendor record with the same physics, material,
+  model, and name, or with the same UUID. The replacement is silent; `xmdm verify --db`
   and `xmdm.db.overridden_records()` list the vendor records it hides.
 - Materials with the same ID are merged: a custom database can add records to
   a vendor material. A name or alias that matches materials in several
@@ -78,48 +76,29 @@ print(load_catalog(db=custom)['Ag']['records'][0]['database'])  # "vendor"
   index, or a custom record that fails its checks is an error.
 - `available_*`, `load_record`, and `load_catalog` accept `vendor=False` to
   read the custom databases alone. `load_index(path)` reads a single custom
-  database's `index.json`.
+  database's `index.json` as a material catalog, with `records` on each
+  material entry. Pass `raw=True` for the on-disk structure.
 
 ## Catalog and record layout
 
-`index.json` has a schema version and a `materials` object. A simplified
-catalog entry looks like:
+The v2 `index.json` has shared `materials` metadata and a `physics` object
+that maps each domain to its per-material record lists. Index and payload
+versions are independent. Record payloads continue to use schema version
+`"1"` and carry `physics`, `model`, `name`, `id`, `data`, and `metadata`.
+Legacy indexes and payloads that omit physics default to `optics`.
 
-```json
-{
-  "schema_version": "1",
-  "materials": {
-    "Ag": {
-      "name": "silver",
-      "aliases": ["Ag"],
-      "records": [
-        {
-          "id": "00000000-0000-4000-8000-000000000001",
-          "physics": "optics",
-          "model": "tabulated",
-          "name": "Johnson",
-          "source": "Original publication reference",
-          "path": "Ag/00000000-0000-4000-8000-000000000001.json"
-        }
-      ]
-    }
-  }
-}
-```
-
-Each record file is a JSON object with `schema_version`, `physics`, `model`,
-`name`, `id`, `data`, and `metadata`. The current schema version is `"1"`.
-The record UUID, material directory, record name, model, and catalog reference
-must agree. Relative record paths are checked to remain inside the database.
-Linear optical records use `physics: "optics"`; tabulated nonlinear
-coefficients (`type: "n2"`) use `physics: "nlo"` (nonlinear optics).
-The same value is stored in the record and its catalog reference.
+V2 references identify the native `property` and its `value_unit`. For
+example, Drude fits have property `relative_permittivity` and unit `"1"`.
+An `n2` reference has property `nonlinear_refractive_index` and a JSON
+`null` unit when the original source unit is unavailable. XMDM returns
+the stored values without converting them.
 
 For tabulated records, `data` contains a coordinate `unit`, property `type`,
 and equal-length arrays `f`, `re`, and `im`. Despite the conventional field
 name `f`, the coordinates can be wavelengths, frequencies, wavenumbers, or
 photon energies. Units are case-sensitive: `m`, `nm`, `um`, `Hz`, `GHz`,
-`THz`, `cm-1`, and `eV`.
+`THz`, `cm-1`, and `eV`. `cm-1` is reciprocal vacuum wavelength in
+centimeters, so `1000 cm-1` corresponds to `10 um`.
 
 Tabulated property types are:
 
@@ -137,9 +116,57 @@ the value is defined at that coordinate only; querying another coordinate
 returns a non-finite result rather than treating the lone sample as a constant
 or an extrapolatable segment.
 
+## Reference property records
+
+Use `load_catalog(physics='thermal')` to discover thermal properties, or
+`load_record('thermal/Si/Ioffe-Thermal-conductivity')` to retrieve one.
+For a `reference_value` record, read the number or named tensor components
+from `record['data']['value']`, the units from `record['data']['unit']`, and
+the measurement conditions and provenance from `record['metadata']`.
+These records represent reported conditions and have no spectral evaluator.
+
+The starter set includes silicon and gallium arsenide thermal data and
+densities, directional silicon elastic properties, and lithium niobate
+clamped Pockels and strain-optic coefficients. The source tables and
+physical conventions are recorded in the individual payloads.
+
+## Nonlinear PIC materials
+
+Pass a selector from the following table to `load_record()`. Kerr values
+are material nonlinear indices in m²/W. The other entries use pm/V.
+The payload describes the source, method, optical process and sample,
+including the tensor basis or mode polarization where available.
+
+| Platform | SHG reference | Kerr or electro-optic reference |
+| --- | --- | --- |
+| LiNbO₃ / TFLN | `nlo/LiNbO3/Shoji-congruent-SHG-1064` (bulk, $d_{31},d_{33}$ magnitudes) | `nlo/LiNbO3/Shams-Ansari-TFLN-1550-TE` and `nlo/LiNbO3/Shams-Ansari-TFLN-1550-TM` (z-cut film, ordinary and extraordinary) |
+| LiTaO₃ / TFLT | `nlo/LiTaO3/Shoji-SHG-1064` (bulk, $d_{31},d_{33}$ magnitudes) | `nlo/LiTaO3/Wang-LTOI-Pockels-1550` (material reference quoted for LTOI, $r_{33},r_{51}$) |
+| AlGaAs | `nlo/AlGaAs/Carletti-Al018-SHG-1550` (18% Al, quoted $d_{14}$) | `nlo/AlGaAs/Chang-Al020-Kerr-C-band` (20% Al, representative Kerr index) |
+| GaP | `nlo/GaP/Shoji-SHG-1313` (bulk, $d_{36}$ magnitude) | `nlo/GaP/Kuznetsov-GaPOI-Kerr-1550` (GaP-on-oxide reference) |
+| AlN | `nlo/AlN/Pernice-SHG-1550` (sputtered film, scalar $\chi^{(2)}$) | `nlo/AlN/Jung-Kerr-1550-TE` (extracted film Kerr index) |
+| BaTiO₃ / BTO | `nlo/BaTiO3/Lu-corona-poled-film-SHG-1064` (macroscopic film $d_{33}$) | `nlo/BaTiO3/Abel-BTO-on-Si-Pockels-1550` (film $r_{42}$) |
+| GaN | `nlo/GaN/Irmer-Raman-SHG` (Raman-derived $d_{24},d_{31},d_{33}$ magnitudes) | `nlo/GaN/Zheng-GaNOI-Kerr-telecom` (extracted film Kerr index) |
+
+The component labels are in their stated crystal or film basis. For
+zinc-blende AlGaAs and GaP, `d14`, `d25`, and `d36` describe equivalent
+cross-axis terms in the cubic principal basis. In trigonal LN and LT,
+`d33` couples fields along the polar axis. Use the wafer cut and waveguide
+direction to map the tensor into device coordinates. For example, an
+in-plane optical mode can access `d33` in an x-cut film when its field
+projects onto the in-plane crystal z axis. A z-cut film places that axis
+normal to the wafer.
+
+For photon-pair generation, use three-wave mixing tensor data for SPDC and
+third-order or Kerr data for spontaneous four-wave mixing. A reference
+coefficient is one input to the calculation of a device coupling rate.
+The calculation also depends on the mode fields, interaction frequencies,
+and phase matching. Apply any quasi-phase-matching factor separately from
+the source's quoted material tensor.
+[Tensor and susceptibility conventions](../../../docs/theory/nonlinear_optics.md)
+
 ## Vendor database contents and provenance
 
-The vendor database contains 1,472 records across 276 materials. It includes
+The vendor database contains 1,501 records across 277 materials. It includes
 1,383 entries from the RefractiveIndex.INFO `main` library: 633 `nk` tables,
 121 `n` tables, 33 `k` tables, 207 `n2` tables, and 389 formula records.
 The main-library import excludes `glass` and `organic`. The previously bundled
@@ -151,7 +178,7 @@ equivalents stored as permittivity rather than n/k, in different coordinate
 units, or as sampled analytic formulas. Comparisons account for the numerical
 precision of the legacy tables. The 13 initially reused entries now have their
 upstream-derived UUIDs, and 28 additional legacy duplicates were removed.
-There are 207 nonlinear and 1,265 linear optical records.
+The catalog has 1,266 optics, 223 nonlinear optics, 8 thermal, and 4 mechanical records.
 
 RII records retain their original reference with the attribution
 "downloaded from refractiveindex.info", plus available source notes,
@@ -181,9 +208,9 @@ When using the data, cite the particular record's original reference and
 M. N. Polyanskiy, "Refractiveindex.info database of optical constants,"
 *Scientific Data* **11**, 94 (2024), alongside the download attribution.
 
-One record in that snapshot, `AgGaSe2/Boyd-o`, has an incomplete upstream
-formula-2 coefficient list. Its coefficients are retained exactly; evaluation
-reports the malformed list rather than guessing a missing value.
+For `AgGaSe2/Boyd-o`, xmdm restores the formula-2 coefficient `1600` omitted
+by the upstream YAML. The ordinary-ray coefficients are reproduced from Bhar
+(1976) in [US 6304583 B1, Table V](https://patents.google.com/patent/US6304583B1/en).
 
 ## Example custom database: color filter models
 
@@ -214,7 +241,9 @@ database. There is no ongoing importer or automatic refresh.
 The `xmdm` command checks and creates databases:
 
 ```bash
-xmdm init ./my-database                     # empty custom JSON database
+xmdm init ./my-database                     # empty v2 database
+xmdm init --legacy ./my-v1-database         # empty v1 database
+xmdm migrate ./my-v1-database ./my-v2-database
 xmdm verify                                 # vendor database
 xmdm verify --db ./my-database              # custom database, vendor, overrides
 xmdm verify --db ./my-database --no-vendor  # custom database alone
@@ -224,14 +253,15 @@ xmdm verify --db ./my-database --no-vendor  # custom database alone
 mismatches, duplicate selectors and UUIDs, files missing from the index, and
 model data (`validate_record_data()`), and exits nonzero on any error.
 `verify_database()` returns the same report in Python. For a custom database,
-maintain both the JSON record and its matching index reference, including the
-`nlo` classification for `n2`.
+maintain both the payload and its index reference in the matching physics group.
+`xmdm migrate` validates a v1 source and writes a v2 copy to a new directory,
+preserving payloads and UUIDs.
 
 ## Adding records to the vendor database
 
 Custom records verified for general use can join the vendor database:
 
-1. Copy the record files into `src/xmdm/db/_data/<material>/` and add their
+1. Copy the record files into `src/xmdm/db/_data/<physics>/<material>/` and add their
    references to `src/xmdm/db/_data/index.json`.
 2. Run `./build.sh` to rebuild `src/xmdm/db/vendor.sqlite`. The build refuses
    a source with format problems and lists them. `./build.sh --check` reports

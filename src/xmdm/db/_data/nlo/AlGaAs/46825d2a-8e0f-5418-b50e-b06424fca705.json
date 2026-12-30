@@ -1,0 +1,33 @@
+{
+  "schema_version": "1",
+  "physics": "nlo",
+  "model": "reference_value",
+  "name": "Carletti-Al018-SHG-1550",
+  "id": "46825d2a-8e0f-5418-b50e-b06424fca705",
+  "data": {
+    "property": "second_order_nonlinear_coefficient",
+    "unit": "pm/V",
+    "value": {
+      "d14": 100
+    }
+  },
+  "metadata": {
+    "source": "L. Carletti et al., Nanotechnology 28, 114005 (2017), section 4 (https://doi.org/10.1088/1361-6528/aa5645)",
+    "conditions": {
+      "process": "SHG",
+      "input_wavelength_nm": 1550,
+      "output_wavelength_nm": 775.0,
+      "point_group": "-43m",
+      "axes": {
+        "x": "[100]",
+        "y": "[010]",
+        "z": "[001]"
+      },
+      "form": "epitaxial film on AlOx",
+      "al_mole_fraction": 0.18,
+      "method": "coefficient used in the SHG model",
+      "reported_as": "approximate magnitude"
+    },
+    "description": "Zinc-blende d14 = d25 = d36 in the principal crystal basis. The value is a modeling input for the Al0.18Ga0.82As sample."
+  }
+}

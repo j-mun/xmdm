@@ -1,0 +1,19 @@
+{
+  "schema_version": "1",
+  "physics": "thermal",
+  "model": "reference_value",
+  "name": "Ioffe-Specific-heat",
+  "id": "fa7c9ee7-ee16-5c8f-a2c3-2a3aaf5c445f",
+  "data": {
+    "property": "specific_heat_capacity",
+    "unit": "J/(kg K)",
+    "value": 700
+  },
+  "metadata": {
+    "source": "Ioffe Institute, NSM Archive, Si thermal properties, summary table (https://www.ioffe.ru/SVA/NSM/Semicond/Si/thermal.html)",
+    "conditions": {
+      "form": "bulk crystal"
+    },
+    "description": "The summary table does not specify an exact reference temperature."
+  }
+}

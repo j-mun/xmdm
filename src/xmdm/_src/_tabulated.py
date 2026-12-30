@@ -10,13 +10,14 @@ __all__ = [
 
 from functools import cache
 import os
+from shutil import get_terminal_size
 import numpy as np
 import jax.numpy as jp
 from . import _interp
 from ..db.database import (
   DatabasePaths,
-  available_model_materials,
-  available_records,
+  OpticalPhysics,
+  _list_model_entries,
   database_paths,
   load_record,
   tabulated_arrays,
@@ -30,7 +31,7 @@ _HBAR_EV = 6.582119569e-16
 
 
 def _convert_unit(f:Array, source:str, target:str) -> Array:
-  '''Convert wavelength, frequency, wavenumber, or photon-energy coordinates.'''
+  '''Convert spectral coordinates, using reciprocal vacuum wavelength for cm-1.'''
   f = jp.asarray(f)
   aliases = {'m': 'm', 'nm': 'nm', 'um': 'um', 'Hz': 'Hz', 'GHz': 'GHz',
              'THz': 'THz', 'cm-1': 'cm-1', 'eV': 'eV'}
@@ -46,7 +47,7 @@ def _convert_unit(f:Array, source:str, target:str) -> Array:
     'Hz': lambda value: _C / value,
     'GHz': lambda value: 1e-9 * _C / value,
     'THz': lambda value: 1e-12 * _C / value,
-    'cm-1': lambda value: 100.0 / value,
+    'cm-1': lambda value: 1e-2 / value,
     'eV': lambda value: 2 * jp.pi * _C * _HBAR_EV / value,
   }
   from_meters = {
@@ -56,7 +57,7 @@ def _convert_unit(f:Array, source:str, target:str) -> Array:
     'Hz': lambda value: _C / value,
     'GHz': lambda value: 1e-9 * _C / value,
     'THz': lambda value: 1e-12 * _C / value,
-    'cm-1': lambda value: 100.0 / value,
+    'cm-1': lambda value: 1e-2 / value,
     'eV': lambda value: 2 * jp.pi * _C * _HBAR_EV / value,
   }
   return from_meters[target](to_meters[source](f))
@@ -82,9 +83,10 @@ def _convert_parm(re:Array, im:Array, source:str, target:str) -> tuple[Array, Ar
 def _load_material_data(
     file:str,
     db:tuple[str, ...],
+    physics:OpticalPhysics,
   ):
   '''Load and validate tabulated data from its database record.'''
-  record, material_name = load_record(file, 'tabulated', db)
+  record, material_name = load_record(file, 'tabulated', db, physics=physics)
   f, real, imaginary, unit, kind = tabulated_arrays(record)
   return (
     np.asarray(f, dtype=np.float32),
@@ -124,11 +126,24 @@ class Material(xser.SpecNode):
       cls,
       name:str | None=None,
       db:DatabasePaths=None,
+      *,
+      physics:OpticalPhysics='optics',
+      verbose:bool=True,
   ) -> list[str]:
-    '''List materials, or tabulated sources for ``name``.'''
-    if name is None:
-      return available_model_materials('tabulated', db)
-    return available_records(name, 'tabulated', db)
+    '''Return sorted material IDs or record names for one physics group.
+
+    When verbose is true, print the names in columns sized to the terminal.
+    '''
+    entries = _list_model_entries('tabulated', name, db, physics, verbose=False)
+    if verbose and entries:
+      spacing = 2
+      width = max(map(len, entries))
+      terminal_width = get_terminal_size().columns
+      columns = max(1, (terminal_width + spacing) // (width + spacing))
+      for start in range(0, len(entries), columns):
+        row = entries[start:start + columns]
+        print((' ' * spacing).join(entry.ljust(width) for entry in row).rstrip())
+    return entries
 
   @classmethod
   def from_db(
@@ -138,21 +153,24 @@ class Material(xser.SpecNode):
       unit:str | None=None,
       kind:str | None=None,
       verbose:bool=True,
+      *,
+      physics:OpticalPhysics='optics',
   ) -> Material:
     '''
     Returns:
       Material instance
 
     Args:
-      file: material record name in ``material/name`` form
+      file: ``physics/material/name``, legacy ``material/name``, or record UUID
       db: custom JSON database directory, or several in priority order,
         searched before the vendor database
       unit: frequency unit, if None, use the unit in the file
       kind: material property, if None, use the property in the file
       verbose: whether to print the material name
+      physics: domain for an unqualified material/name selector
     '''
     db_paths = tuple(os.fspath(path) for path in database_paths(db))
-    f, re, im, raw_unit, raw_kind, name = _load_material_data(file, db_paths)
+    f, re, im, raw_unit, raw_kind, name = _load_material_data(file, db_paths, physics)
     unit = raw_unit if unit is None else unit
     kind = raw_kind if kind is None else kind
 

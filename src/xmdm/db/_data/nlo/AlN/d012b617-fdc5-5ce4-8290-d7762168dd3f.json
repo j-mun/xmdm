@@ -1,0 +1,30 @@
+{
+  "schema_version": "1",
+  "physics": "nlo",
+  "model": "reference_value",
+  "name": "Jung-Kerr-1550-TE",
+  "id": "d012b617-fdc5-5ce4-8290-d7762168dd3f",
+  "data": {
+    "property": "nonlinear_refractive_index",
+    "unit": "m^2/W",
+    "value": 2.3e-19
+  },
+  "metadata": {
+    "source": "H. Jung et al., Opt. Lett. 38, 2810–2813 (2013) (https://arxiv.org/abs/1307.6761)",
+    "conditions": {
+      "process": "optical Kerr effect",
+      "point_group": "6mm",
+      "axes": {
+        "z": "[0001]",
+        "xy": "basal plane"
+      },
+      "form": "thin-film microring",
+      "pump_wavelength_nm": 1550,
+      "mode_polarization": "TE-like",
+      "polarization_plane_as_reported": "(001)",
+      "method": "parametric oscillation threshold",
+      "reported_uncertainty": 1.5e-19
+    },
+    "description": "Kerr coefficient extracted for in-plane polarization. Converted from cm^2/W to m^2/W."
+  }
+}

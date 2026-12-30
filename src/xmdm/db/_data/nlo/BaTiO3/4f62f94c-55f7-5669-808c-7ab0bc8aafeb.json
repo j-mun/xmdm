@@ -1,0 +1,28 @@
+{
+  "schema_version": "1",
+  "physics": "nlo",
+  "model": "reference_value",
+  "name": "Lu-corona-poled-film-SHG-1064",
+  "id": "4f62f94c-55f7-5669-808c-7ab0bc8aafeb",
+  "data": {
+    "property": "second_order_nonlinear_coefficient",
+    "unit": "pm/V",
+    "value": {
+      "d33": 7.5
+    }
+  },
+  "metadata": {
+    "source": "H. A. Lu et al., Optical Materials (1993) (https://doi.org/10.1016/0925-3467(93)90009-P)",
+    "conditions": {
+      "process": "SHG",
+      "input_wavelength_nm": 1064,
+      "output_wavelength_nm": 532.0,
+      "form": "corona-poled MOCVD thin film",
+      "axes": {
+        "z": "film normal, predominantly aligned with crystalline c axes"
+      },
+      "reported_as": "approximate macroscopic magnitude"
+    },
+    "description": "Macroscopic d33 for the poled film and its domain population."
+  }
+}

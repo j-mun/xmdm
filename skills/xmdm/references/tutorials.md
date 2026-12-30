@@ -59,7 +59,7 @@ parameter conventions.
 
 ## Custom databases
 
-Pass `db` to search a custom material-first JSON database before the vendor
+Pass `db` to search a custom JSON database before the vendor
 database. Records missing from it come from the vendor database, and a custom
 record with the same material, model, and name replaces the vendor one:
 
@@ -81,9 +81,8 @@ overrides, and missing-record errors.
 
 Record files and catalog record references use `"physics": "optics"` for
 linear optical data and `"physics": "nlo"` for tabulated nonlinear `n2`
-coefficients. This metadata leaves room for future thermal or other material
-properties. The vendor RefractiveIndex.INFO data is a static, one-time import,
-not a continuously synchronized database.
+coefficients. The catalog also includes thermal and mechanical reference
+values. The vendor RefractiveIndex.INFO data comes from a static snapshot.
 See the [database schema](../../../src/xmdm/db/_data/README.md) for the JSON
 layout. The [database guide](database.md) explains the vendor and custom
 databases, lookup, and provenance.
@@ -98,6 +97,8 @@ retrieval of optical properties from measured data. See the guides for
 [Kramers-Kronig relations](../../../docs/theory/kramers_kronig.md).
 
 An executed notebook version is in [demo/tutorials.ipynb](../../../demo/tutorials.ipynb).
+The [nonlinear optics and thermal notebook](../../../demo/nonlinear_optics_and_thermal.ipynb)
+shows Kerr and SHG record lookup and a thermal diffusivity calculation.
 
 ## Tests
 

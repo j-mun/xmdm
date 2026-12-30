@@ -1,0 +1,19 @@
+{
+  "schema_version": "1",
+  "physics": "thermal",
+  "model": "reference_value",
+  "name": "Ioffe-Specific-heat",
+  "id": "5d6f132c-49e2-5d4e-a8b2-b0a1a50a0528",
+  "data": {
+    "property": "specific_heat_capacity",
+    "unit": "J/(kg K)",
+    "value": 330
+  },
+  "metadata": {
+    "source": "Ioffe Institute, NSM Archive, GaAs thermal properties, summary table (https://www.ioffe.ru/SVA/NSM/Semicond/GaAs/thermal.html)",
+    "conditions": {
+      "form": "bulk crystal"
+    },
+    "description": "The summary table does not specify an exact reference temperature."
+  }
+}

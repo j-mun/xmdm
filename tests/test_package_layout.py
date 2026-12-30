@@ -27,23 +27,22 @@ def test_public_material_alias_and_vendor_database():
   assert VENDOR_DATABASE.name == 'vendor.sqlite' and VENDOR_DATABASE.is_file()
   assert _store.SCHEMA_VERSION == xmdm.__schema_version__
 
-  material = Material.from_db('Si/a-Si-H', verbose=False)
+  material = Material.from_db('optics/Si/a-Si-H', verbose=False)
   assert material.name == 'silicon'
   assert material.f.size > 0
 
 
 def test_all_vendor_records_load_and_validate():
   catalog = load_catalog()
-  assert len(catalog) == 276
+  assert len(catalog) == 277
   for material_id, entry in catalog.items():
     for reference in entry['records']:
       assert reference['database'] == VENDOR
       record, _ = load_record(
-        f'{material_id}/{reference["name"]}',
+        f'{reference["physics"]}/{material_id}/{reference["name"]}',
         reference['model'],
       )
-      physics = 'nlo' if record['data'].get('type') == 'n2' else 'optics'
-      assert record['physics'] == reference['physics'] == physics
+      assert record['physics'] == reference['physics']
       validate_record_data(record)
 
 
@@ -80,10 +79,19 @@ def test_vendor_database_matches_its_json_source():
 
 @needs_source
 def test_vendor_source_files_have_matching_physics():
-  for path in VENDOR_SOURCE.glob('*/*.json'):
+  for path in VENDOR_SOURCE.glob('*/*/*.json'):
     record = json.loads(path.read_text(encoding='utf-8'))
-    physics = 'nlo' if record['data'].get('type') == 'n2' else 'optics'
-    assert record['physics'] == physics, str(path)
+    assert record['physics'] == path.parent.parent.name, str(path)
+    if record['model'] != 'reference_value':
+      expected = 'nlo' if record['data'].get('type') == 'n2' else 'optics'
+      assert record['physics'] == expected, str(path)
+
+
+def test_ambiguous_physics_selector_accepts_model_or_uuid():
+  with pytest.raises(ValueError, match='ambiguous'):
+    load_record('optics/Ag/Rakic')
+  record, _ = load_record('optics/Ag/Rakic', 'lorentz')
+  assert load_record(record['id'])[0] == record
 
 
 @needs_source
@@ -118,7 +126,6 @@ def test_vendor_catalog_has_consistent_provenance_and_no_orphan_files():
     counts[record['physics']] += 1
     if 'downloaded from Lumerical' in source:
       counts['lumerical'] += 1
-      assert 'legacy_path' in metadata
       assert 'refractive' not in json.dumps(metadata).lower()
     if 'measured at POSTECH' in source:
       counts['postech'] += 1
@@ -126,8 +133,42 @@ def test_vendor_catalog_has_consistent_provenance_and_no_orphan_files():
       assert 'refractive' not in json.dumps(metadata).lower()
       assert 'Lumerical' not in source
     assert not source.startswith('Model, not measured')
-  assert len(records) == 1472
-  assert counts == {'optics': 1265, 'nlo': 207, 'lumerical': 62, 'postech': 5}
+  assert len(records) == 1501
+  assert counts == {
+    'optics': 1266, 'nlo': 223, 'thermal': 8, 'mechanical': 4,
+    'lumerical': 62, 'postech': 5,
+  }
+
+
+def test_reference_values_require_their_declared_units_and_components():
+  record, _ = load_record('nlo/LiNbO3/Weis-Pockels-clamped')
+  assert record['data']['value']['r33'] == 30.8
+  record['data']['value']['r39'] = 1
+  with pytest.raises(ValueError, match='tensor component'):
+    validate_record_data(record)
+  record, _ = load_record('thermal/Si/Ioffe-Thermal-conductivity')
+  assert record['data']['value'] == 130
+  record['data']['unit'] = 'W/(cm K)'
+  with pytest.raises(ValueError, match='requires physics'):
+    validate_record_data(record)
+
+
+def test_pic_coefficients_preserve_representation_and_crystal_basis():
+  algaas, _ = load_record('nlo/AlGaAs/Carletti-Al018-SHG-1550')
+  assert algaas['data']['value'] == {'d14': 100}
+  assert algaas['metadata']['conditions']['al_mole_fraction'] == 0.18
+  assert algaas['metadata']['conditions']['axes']['x'] == '[100]'
+  algaas['data']['value'] = {'d46': 100}
+  with pytest.raises(ValueError, match='invalid tensor component'):
+    validate_record_data(algaas)
+
+  aln, _ = load_record('nlo/AlN/Pernice-SHG-1550')
+  assert aln['data'] == {
+    'property': 'second_order_susceptibility', 'unit': 'pm/V', 'value': 4.7,
+  }
+  ln, _ = load_record('nlo/LiNbO3/Shams-Ansari-TFLN-1550-TM')
+  assert ln['data']['value'] == 1.74e-19
+  assert ln['metadata']['conditions']['optical_axis'] == 'extraordinary'
 
 
 def test_upstream_records_replace_legacy_equivalent_formats():

@@ -1,0 +1,29 @@
+{
+  "schema_version": "1",
+  "physics": "optics",
+  "model": "reference_value",
+  "name": "Weis-Photoelastic",
+  "id": "2a4be79f-901a-508e-8061-44dcc0db9c61",
+  "data": {
+    "property": "photoelastic_coefficient",
+    "unit": "1",
+    "value": {
+      "p11": -0.026,
+      "p12": 0.09,
+      "p13": 0.133,
+      "p14": -0.075,
+      "p31": 0.179,
+      "p33": 0.071,
+      "p41": -0.151,
+      "p44": 0.146
+    }
+  },
+  "metadata": {
+    "source": "R. S. Weis and T. K. Gaylord, Appl. Phys. A 37, 191–203 (1985), Table 7, Avakyants et al. data (https://doi.org/10.1007/BF00614817)",
+    "conditions": {
+      "form": "bulk crystal",
+      "electric_field": "constant"
+    },
+    "description": "Independent strain-optic components in the contracted convention of Eq. (19)."
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "schema_version": "1",
+  "physics": "thermal",
+  "model": "reference_value",
+  "name": "Ioffe-Linear-expansion",
+  "id": "915f0e6c-c13a-5a8a-a8c9-fc27f44042d9",
+  "data": {
+    "property": "linear_thermal_expansion",
+    "unit": "1/K",
+    "value": 5.73e-06
+  },
+  "metadata": {
+    "source": "Ioffe Institute, NSM Archive, GaAs thermal properties, summary table (https://www.ioffe.ru/SVA/NSM/Semicond/GaAs/thermal.html)",
+    "conditions": {
+      "form": "bulk crystal"
+    },
+    "description": "The summary table does not specify an exact reference temperature."
+  }
+}

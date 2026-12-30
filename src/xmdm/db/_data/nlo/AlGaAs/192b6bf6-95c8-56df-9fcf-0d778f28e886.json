@@ -1,0 +1,29 @@
+{
+  "schema_version": "1",
+  "physics": "nlo",
+  "model": "reference_value",
+  "name": "Chang-Al020-Kerr-C-band",
+  "id": "192b6bf6-95c8-56df-9fcf-0d778f28e886",
+  "data": {
+    "property": "nonlinear_refractive_index",
+    "unit": "m^2/W",
+    "value": 2.6e-17
+  },
+  "metadata": {
+    "source": "L. Chang et al., Nat. Commun. 11, 1331 (2020) (https://doi.org/10.1038/s41467-020-15005-5)",
+    "conditions": {
+      "process": "optical Kerr effect",
+      "point_group": "-43m",
+      "axes": {
+        "x": "[100]",
+        "y": "[010]",
+        "z": "[001]"
+      },
+      "form": "epitaxial film on insulator",
+      "al_mole_fraction": 0.2,
+      "spectral_band": "telecom C band",
+      "method": "material coefficient quoted in the comb study"
+    },
+    "description": "Representative n2 used in the Al0.20Ga0.80As-on-insulator platform study."
+  }
+}

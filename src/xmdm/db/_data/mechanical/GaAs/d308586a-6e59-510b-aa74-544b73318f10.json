@@ -1,0 +1,19 @@
+{
+  "schema_version": "1",
+  "physics": "mechanical",
+  "model": "reference_value",
+  "name": "Ioffe-Density",
+  "id": "d308586a-6e59-510b-aa74-544b73318f10",
+  "data": {
+    "property": "mass_density",
+    "unit": "kg/m^3",
+    "value": 5317
+  },
+  "metadata": {
+    "source": "Ioffe Institute, NSM Archive, GaAs mechanical properties, basic parameters (https://www.ioffe.ru/SVA/NSM/Semicond/GaAs/mechanic.html)",
+    "conditions": {
+      "form": "bulk crystal"
+    },
+    "description": "The summary table does not specify an exact reference temperature."
+  }
+}

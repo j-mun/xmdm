@@ -1,0 +1,21 @@
+{
+  "schema_version": "1",
+  "physics": "mechanical",
+  "model": "reference_value",
+  "name": "Hopcroft-Poisson-ratio",
+  "id": "3742b929-d8b2-5884-911c-ea833cfcb98d",
+  "data": {
+    "property": "poisson_ratio",
+    "unit": "1",
+    "value": 0.28
+  },
+  "metadata": {
+    "source": "M. A. Hopcroft, W. D. Nix, and T. W. Kenny, J. Microelectromech. Syst. 19, 229–238 (2010), Sec. V (https://doi.org/10.1109/JMEMS.2009.2039697)",
+    "conditions": {
+      "form": "single crystal",
+      "loading_direction": "[100]",
+      "transverse_direction": "[010]"
+    },
+    "description": "Ratio of negative transverse strain to axial strain in the stated crystal directions."
+  }
+}

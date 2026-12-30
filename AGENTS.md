@@ -55,11 +55,11 @@ source checkout refuses to read a stale vendor database until `./build.sh` runs.
 - The public `xmdm` API re-exports model classes and database/retrieval helpers.
   Model implementations live in `src/xmdm/_src/`; database loading,
   schema checks, and model-data validation live in `src/xmdm/db/`.
-- The material database is material-first: `index.json` catalogs materials and
-  references UUID-named JSON records beneath each material directory. Records
-  use string `schema_version` `"1"` and identify their domain with `physics`
-  (`"optics"` or `"nlo"`) and representation with `model`. Keep the index,
-  record payload, and validation rules consistent when changing this format.
+- Vendor JSON and new custom databases use index schema `"2"` with shared
+  material metadata and references grouped by physics and material.
+  Records live at `<physics>/<material>/<uuid>.json` and use payload schema
+  `"1"`. The model field identifies the numerical representation. Keep
+  the v1 material-first reader and validate index references against payloads.
 - Scientific calculations should remain JAX-compatible. Keep numerical model
   operations in JAX (`jax.numpy`) and preserve support for JAX transformations
   such as `jit` and `grad`.
@@ -72,7 +72,7 @@ source checkout refuses to read a stale vendor database until `./build.sh` runs.
   enforce the same model rules.
 - Database selection: `db=` custom JSON databases are searched first, in the
   order given, and the vendor database is the fallback; a custom record with
-  the same material, model, and name (or UUID) replaces the vendor one. Only a
+  the same physics, material, model, and name (or UUID) replaces the vendor one. Only a
   record that is not found falls back: a missing configured path, an invalid
   index, or an invalid custom record is an error, never a silent fallback.
   `vendor=False` reads custom databases alone.

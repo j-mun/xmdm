@@ -89,6 +89,16 @@ def test_from_db_converts_coordinates_and_parameters(material_db:Path):
   np.testing.assert_allclose(material.complex, source_indices ** 2, rtol=1e-6)
 
 
+def test_wavenumber_conversion_matches_known_coordinates(material_db:Path):
+  wavelength = Material.from_db('Test/linear', db=material_db, verbose=False)
+  wavenumber = Material.from_db(
+    'Test/linear', db=material_db, unit='cm-1', verbose=False,
+  )
+
+  np.testing.assert_allclose(wavenumber.f, 1e7 / np.array([700, 600, 500, 400]), rtol=1e-6)
+  np.testing.assert_allclose(wavelength.n(20_000, unit='cm-1'), 3 + 0.2j, rtol=1e-6)
+
+
 def test_linear_interpolation_clips_or_extrapolates(material_db:Path):
   material = Material.from_db(
     'Test/linear', db=str(material_db), verbose=False
@@ -202,11 +212,29 @@ def test_k_tables_and_nonlinear_index_tables(tmp_path:Path):
 def test_json_database_rejects_unsupported_schema_version(material_db:Path):
   index_path = material_db / 'index.json'
   index = json.loads(index_path.read_text(encoding='utf-8'))
-  index['schema_version'] = '2'
+  index['schema_version'] = '999'
   index_path.write_text(json.dumps(index), encoding='utf-8')
 
   with pytest.raises(ValueError, match='unsupported database schema version'):
     Material.avail(db=material_db)
+
+
+def test_availability_prints_matching_records_unless_quiet(capsys, monkeypatch):
+  monkeypatch.setenv('COLUMNS', '80')
+  optics = Material.avail('ZnSe')
+  rows = capsys.readouterr().out.splitlines()
+  assert len(rows) < len(optics)
+  assert all(len(row) <= 80 for row in rows)
+  assert [item.strip() for row in rows for item in row.split('  ') if item.strip()] == optics
+
+  monkeypatch.setenv('COLUMNS', '10')
+  assert Material.avail('ZnSe') == optics
+  assert capsys.readouterr().out.splitlines() == optics
+
+  nlo = Material.avail('ZnSe', physics='nlo', verbose=False)
+  assert 'Matteo-200ps' in nlo
+  assert 'Matteo-200ps' not in optics
+  assert capsys.readouterr().out == ''
 
 
 def test_json_database_rejects_record_paths_outside_root(material_db:Path):

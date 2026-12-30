@@ -1,0 +1,19 @@
+{
+  "schema_version": "1",
+  "physics": "thermal",
+  "model": "reference_value",
+  "name": "Ioffe-Thermal-diffusivity",
+  "id": "5d93d131-b551-5eea-8198-da68fbc73258",
+  "data": {
+    "property": "thermal_diffusivity",
+    "unit": "m^2/s",
+    "value": 3.1e-05
+  },
+  "metadata": {
+    "source": "Ioffe Institute, NSM Archive, GaAs thermal properties, summary table (https://www.ioffe.ru/SVA/NSM/Semicond/GaAs/thermal.html)",
+    "conditions": {
+      "form": "bulk crystal"
+    },
+    "description": "The summary table does not specify an exact reference temperature."
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "schema_version": "1",
+  "physics": "nlo",
+  "model": "reference_value",
+  "name": "Abel-BTO-on-Si-Pockels-1550",
+  "id": "f20bfa91-e827-5696-b574-51b228ccae1e",
+  "data": {
+    "property": "pockels_coefficient",
+    "unit": "pm/V",
+    "value": {
+      "r42": 923
+    }
+  },
+  "metadata": {
+    "source": "S. Abel et al., Nat. Mater. 18, 42–47 (2019) (https://doi.org/10.1038/s41563-018-0208-0)",
+    "conditions": {
+      "form": "ferroelectric BTO thin film integrated on silicon",
+      "wavelength_nm": 1550,
+      "axes": {
+        "z": "tetragonal c axis (polar axis)"
+      },
+      "method": "fit to anisotropic device response"
+    },
+    "description": "The shear coefficient r42 couples a y-directed bias to the yz component of optical impermeability in the crystal basis. Its fitted value is specific to the reported film."
+  }
+}

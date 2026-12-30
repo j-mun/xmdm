@@ -2,7 +2,16 @@
 
 ## API
 
-Use `Material.from_db(selector, unit=..., kind=...)` to load a record. Evaluate it with `material.interp(coordinates, unit=..., kind=..., interp=...)`.
+Use `Material.from_db(selector, unit=..., kind=..., physics='optics')` to
+load a record. Use `physics='nlo'` for a two-part nonlinear selector.
+A qualified selector such as `nlo/ZnSe/Matteo-200ps` or a UUID specifies its
+own physics. Evaluate the result with `material.interp`.
+
+`Material.avail(physics='optics')` lists materials with optical tables.
+Pass a material name for its record names or `physics='nlo'` for nonlinear
+tables. The printed names appear in aligned columns sized to the terminal.
+Use `verbose=False` to return the list without printing it. Analytic model
+classes accept the same `physics` and `avail` options.
 
 ## Common Pitfalls
 

@@ -82,6 +82,13 @@ def test_drude_from_database_record():
   np.testing.assert_allclose(model.gamma, 0.018)
 
 
+@pytest.mark.parametrize(('name', 'gamma'), [('Blaber', 0.0228), ('Zeman', 0.02125)])
+def test_silver_drude_damping_is_stored_in_ev(name, gamma):
+  model = Drude.from_db(f'Ag/{name}')
+
+  np.testing.assert_allclose(model.gamma, gamma)
+
+
 def test_drude_avail_lists_bundled_materials_and_sources():
   materials = Drude.avail()
 
@@ -224,6 +231,17 @@ def test_refractiveindex_formula_rejects_incomplete_formula_2():
 
   with pytest.raises(ValueError, match='incomplete coefficient list'):
     model.n(1.0, unit='um')
+
+
+def test_boyd_ordinary_formula_includes_the_second_resonance():
+  model = RefractiveIndexFormula.from_db('AgGaSe2/Boyd-o')
+  wavelength_squared = 10.6 ** 2
+  expected = (
+    4.6453 + 2.2057 / (1 - 0.1879 / wavelength_squared)
+    + 1.8377 / (1 - 1600 / wavelength_squared)
+  )
+
+  np.testing.assert_allclose(model.eps(10.6, unit='um'), expected, rtol=1e-6)
 
 
 def test_sellmeier_avail_is_empty_without_a_sellmeier_database():

@@ -1,0 +1,32 @@
+{
+  "schema_version": "1",
+  "physics": "nlo",
+  "model": "reference_value",
+  "name": "Shoji-SHG-1313",
+  "id": "846b8719-dba0-5f21-b7f9-22c14e1a4cc5",
+  "data": {
+    "property": "second_order_nonlinear_coefficient",
+    "unit": "pm/V",
+    "value": {
+      "d36": 36.8
+    }
+  },
+  "metadata": {
+    "source": "I. Shoji et al., J. Opt. Soc. Am. B 14, 2268–2294 (1997), Table 11 (https://doi.org/10.1364/JOSAB.14.002268)",
+    "conditions": {
+      "process": "SHG",
+      "input_wavelength_nm": 1313,
+      "output_wavelength_nm": 656.5,
+      "point_group": "-43m",
+      "axes": {
+        "x": "[100]",
+        "y": "[010]",
+        "z": "[001]"
+      },
+      "form": "bulk crystal",
+      "sample_surface": "(111)",
+      "reported_as": "magnitude"
+    },
+    "description": "Non-phase-matched wedge measurement. In the cubic basis d14 = d25 = d36."
+  }
+}

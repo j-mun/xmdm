@@ -9,6 +9,7 @@ from . import _store
 from .database import (
   VENDOR,
   DatabasePaths,
+  _catalog,
   _vendor_source,
   database_paths,
   overridden_records,
@@ -83,7 +84,13 @@ def verify_database(
               'model': reference.get('model'),
               'error': str(error),
             })
-      if db is not None and not errors:
+  if db is not None and not errors:
+    try:
+      _catalog(db, vendor)
+    except ValueError as error:
+      errors.append({'database': 'catalog', 'error': str(error)})
+    else:
+      if vendor:
         overrides = [
           {
             'record': f'{item["material_id"]}/{item["name"]}',

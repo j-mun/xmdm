@@ -17,13 +17,17 @@ simulation so another run can reproduce the same material.
 
 ## Detailed guides
 
-- [XMDM material database](references/database.md)
+- [Physics-first selectors, custom databases, and migration](references/database.md)
+- [Thermal, mechanical, and tensor reference values](references/database.md#reference-property-records)
+- [PIC and quantum-optics material coefficients](references/database.md#nonlinear-pic-materials)
+- [Nonlinear optical susceptibilities and the Kerr coefficient](../../docs/theory/nonlinear_optics.md)
 - [XMDM tutorial](references/tutorials.md)
 
 ## Examples
 
 - [Interpolate the complex index of silver](examples/silver_index.md)
 - [Convert ellipsometric angles to complex ratios](examples/ellipsometry.md)
+- [Nonlinear optics and thermal properties notebook](../../demo/nonlinear_optics_and_thermal.ipynb)
 
 ## Selective reading
 

@@ -1,0 +1,28 @@
+{
+  "schema_version": "1",
+  "physics": "nlo",
+  "model": "reference_value",
+  "name": "Wang-LTOI-Pockels-1550",
+  "id": "009b0a1a-c554-56c6-ae64-d1ca078019b1",
+  "data": {
+    "property": "pockels_coefficient",
+    "unit": "pm/V",
+    "value": {
+      "r33": 30.5,
+      "r51": 20
+    }
+  },
+  "metadata": {
+    "source": "C. Wang et al., Nature 629, 784–790 (2024), Extended Data Table 1 (https://doi.org/10.1038/s41586-024-07369-1)",
+    "conditions": {
+      "point_group": "3m",
+      "axes": {
+        "z": "crystallographic c axis (polar axis)"
+      },
+      "composition": "congruent",
+      "wavelength_nm": 1550,
+      "method": "material values compiled for the LTOI platform"
+    },
+    "description": "Material tensor values cited by the LTOI device study. r33 couples a z-directed bias to the zz impermeability component."
+  }
+}

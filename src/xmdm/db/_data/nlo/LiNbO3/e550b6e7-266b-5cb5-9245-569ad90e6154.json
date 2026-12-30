@@ -1,0 +1,29 @@
+{
+  "schema_version": "1",
+  "physics": "nlo",
+  "model": "reference_value",
+  "name": "Shams-Ansari-TFLN-1550-TM",
+  "id": "e550b6e7-266b-5cb5-9245-569ad90e6154",
+  "data": {
+    "property": "nonlinear_refractive_index",
+    "unit": "m^2/W",
+    "value": 1.74e-19
+  },
+  "metadata": {
+    "source": "A. Shams-Ansari et al., APL Photonics 7, 081301 (2022), Appendix A (https://doi.org/10.1063/5.0095146)",
+    "conditions": {
+      "process": "optical Kerr effect",
+      "point_group": "3m",
+      "axes": {
+        "z": "crystallographic c axis (polar axis)"
+      },
+      "form": "thin film on insulator",
+      "wafer_cut": "z-cut",
+      "pump_wavelength_nm": 1550,
+      "mode_polarization": "TM",
+      "optical_axis": "extraordinary",
+      "method": "pump–probe cross-phase modulation"
+    },
+    "description": "Material index extracted from an auxiliary z-cut ring. The authors estimate a contribution around 10% from cascaded sum-frequency generation."
+  }
+}

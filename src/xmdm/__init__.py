@@ -19,6 +19,7 @@ from .db import (
   available_records,
   load_catalog,
   load_index,
+  load_physics_catalog,
   load_record,
   verify_database,
 )
@@ -45,6 +46,7 @@ __all__ = [
   'ellipsometry_rho',
   'load_catalog',
   'load_index',
+  'load_physics_catalog',
   'load_record',
   'retrieve_sparameters',
   'validate_record_data',

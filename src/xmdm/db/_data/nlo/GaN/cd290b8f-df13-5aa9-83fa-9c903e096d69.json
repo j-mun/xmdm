@@ -1,0 +1,27 @@
+{
+  "schema_version": "1",
+  "physics": "nlo",
+  "model": "reference_value",
+  "name": "Zheng-GaNOI-Kerr-telecom",
+  "id": "cd290b8f-df13-5aa9-83fa-9c903e096d69",
+  "data": {
+    "property": "nonlinear_refractive_index",
+    "unit": "m^2/W",
+    "value": 1.4e-18
+  },
+  "metadata": {
+    "source": "Y. Zheng et al., Laser Photonics Rev. 16, 2100071 (2022) (https://doi.org/10.1002/lpor.202100071)",
+    "conditions": {
+      "process": "optical Kerr effect",
+      "point_group": "6mm",
+      "axes": {
+        "z": "[0001]",
+        "xy": "basal plane"
+      },
+      "form": "epitaxial thin film on sapphire",
+      "spectral_band": "telecom",
+      "method": "parametric oscillation threshold"
+    },
+    "description": "Material nonlinear index extracted from a GaN-on-insulator microring."
+  }
+}

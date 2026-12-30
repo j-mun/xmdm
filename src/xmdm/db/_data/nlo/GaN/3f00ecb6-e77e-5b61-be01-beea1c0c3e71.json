@@ -1,0 +1,31 @@
+{
+  "schema_version": "1",
+  "physics": "nlo",
+  "model": "reference_value",
+  "name": "Irmer-Raman-SHG",
+  "id": "3f00ecb6-e77e-5b61-be01-beea1c0c3e71",
+  "data": {
+    "property": "second_order_nonlinear_coefficient",
+    "unit": "pm/V",
+    "value": {
+      "d24": 2.48,
+      "d31": 2.46,
+      "d33": 3.97
+    }
+  },
+  "metadata": {
+    "source": "G. Irmer et al., Phys. Rev. B 94, 195201 (2016) (https://doi.org/10.1103/PhysRevB.94.195201)",
+    "conditions": {
+      "process": "SHG",
+      "point_group": "6mm",
+      "axes": {
+        "z": "[0001]",
+        "xy": "basal plane"
+      },
+      "method": "Raman extraction using polar TO and LO phonons",
+      "reported_as": "magnitude",
+      "spectral_region": "below-bandgap optical transparency"
+    },
+    "description": "Reported magnitudes for wurtzite GaN. The Raman extraction does not supply a degenerate SHG pump wavelength for these values."
+  }
+}

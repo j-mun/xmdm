@@ -1,0 +1,31 @@
+{
+  "schema_version": "1",
+  "physics": "nlo",
+  "model": "reference_value",
+  "name": "Shoji-congruent-SHG-1064",
+  "id": "6acff7bf-d933-5305-83db-0bfb0d6521b7",
+  "data": {
+    "property": "second_order_nonlinear_coefficient",
+    "unit": "pm/V",
+    "value": {
+      "d31": 4.6,
+      "d33": 25.2
+    }
+  },
+  "metadata": {
+    "source": "I. Shoji et al., J. Opt. Soc. Am. B 14, 2268–2294 (1997), Table 10 (https://doi.org/10.1364/JOSAB.14.002268)",
+    "conditions": {
+      "process": "SHG",
+      "input_wavelength_nm": 1064,
+      "output_wavelength_nm": 532.0,
+      "point_group": "3m",
+      "axes": {
+        "z": "crystallographic c axis (polar axis)"
+      },
+      "form": "bulk crystal",
+      "composition": "congruent",
+      "reported_as": "magnitude"
+    },
+    "description": "Bulk material reference for TFLN design. d33 couples z-polarized fields and d31 couples an x-polarized input pair to z-polarized output."
+  }
+}

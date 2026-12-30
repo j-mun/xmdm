@@ -1,0 +1,19 @@
+{
+  "schema_version": "1",
+  "physics": "thermal",
+  "model": "reference_value",
+  "name": "Ioffe-Thermal-conductivity",
+  "id": "a58edbfa-c4f3-5c1c-85d3-626d8a7d9b0b",
+  "data": {
+    "property": "thermal_conductivity",
+    "unit": "W/(m K)",
+    "value": 55
+  },
+  "metadata": {
+    "source": "Ioffe Institute, NSM Archive, GaAs thermal properties, summary table (https://www.ioffe.ru/SVA/NSM/Semicond/GaAs/thermal.html)",
+    "conditions": {
+      "form": "bulk crystal"
+    },
+    "description": "The summary table does not specify an exact reference temperature."
+  }
+}

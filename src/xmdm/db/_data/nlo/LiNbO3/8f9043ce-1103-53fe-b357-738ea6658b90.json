@@ -1,0 +1,26 @@
+{
+  "schema_version": "1",
+  "physics": "nlo",
+  "model": "reference_value",
+  "name": "Weis-Pockels-clamped",
+  "id": "8f9043ce-1103-53fe-b357-738ea6658b90",
+  "data": {
+    "property": "pockels_coefficient",
+    "unit": "pm/V",
+    "value": {
+      "r13": 8.6,
+      "r22": 3.4,
+      "r33": 30.8,
+      "r51": 28
+    }
+  },
+  "metadata": {
+    "source": "R. S. Weis and T. K. Gaylord, Appl. Phys. A 37, 191–203 (1985), Table 4, Turner data (https://doi.org/10.1007/BF00614817)",
+    "conditions": {
+      "form": "bulk crystal",
+      "wavelength_nm": 633,
+      "strain": "clamped"
+    },
+    "description": "Independent components in the contracted electro-optic convention of the source."
+  }
+}

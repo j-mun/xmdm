@@ -2,38 +2,59 @@
 
 ## Layout
 
-The database is material-first. Each material directory contains one JSON file
-per measured dataset or model fit; `model` is a record field, not a directory
-level. This keeps all representations of a material together.
+The vendor JSON source and new custom databases use index schema `"2"`.
+Each payload lives at `<physics>/<material>/<uuid>.json`.
 
 ```text
 db/
   index.json
-  Ag/
-    <record-uuid>.json
-    <record-uuid>.json
-  Au/
-    <record-uuid>.json
+  optics/Ag/<record-uuid>.json
+  nlo/Au/<record-uuid>.json
 ```
 
-`index.json` is the catalog of materials and their records. Material directory
-names are stable identifiers (chemical symbols where available), not display
-names. The index stores display names, aliases, and each record's relative path,
-model, and source. Record UUIDs are deterministic for the legacy source record,
-so rerunning the migration does not change record paths.
+`index.json` stores shared material names and aliases in `materials`, keyed
+by stable material ID. The `physics` object maps a group such as `optics`,
+`nlo`, `thermal`, or `mechanical` to material IDs, then to lists of record references.
 
-Each record file is a JSON object. `schema_version` matches
-`xmdm.__schema_version__` and is the string `"1"`. The record `name` is the
-dataset or model source name, so it can be selected as `<material>/<name>`
-(for example, `Ag/Johnson` or `Au/Palik`). For tabulated records it is the
-legacy filename without its extension; for fitted models it is the short source
-label.
+```json
+{
+  "schema_version": "2",
+  "materials": {
+    "Ag": {"name": "silver", "aliases": ["Ag"]}
+  },
+  "physics": {
+    "optics": {
+      "Ag": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "Johnson",
+          "model": "tabulated",
+          "source": "Original publication reference",
+          "path": "optics/Ag/00000000-0000-4000-8000-000000000001.json",
+          "property": "refractive_index",
+          "value_unit": "1"
+        }
+      ]
+    }
+  }
+}
+```
+
+`property` identifies the native value before conversion, and `value_unit`
+is its unit. Dimensionless values use `"1"`. Legacy nonlinear
+refractive-index data with an unspecified output unit uses `null`.
+
+Record payloads use their own schema version, `"1"`, which matches
+`xmdm.__schema_version__`. Use `<physics>/<material>/<name>`, for example
+`optics/Ag/Johnson`, to select a record. The optional model filter resolves
+names reused across representations. Record UUIDs and legacy
+`<material>/<name>` selectors also work.
 
 ```JSON
 {
 "schema_version": "1",
 "physics": "<physics context>",
-"model": "<model=tabulated/drude/lorentz/sellmeier/cauchy/rii_formula>",
+"model": "<model=tabulated/drude/lorentz/sellmeier/cauchy/rii_formula/reference_value>",
 "name": "<dataset or source name>",
 "id": "<uuid>",
 "data": {},
@@ -43,18 +64,39 @@ label.
 
 The `data` and `metadata` fields depend on the model. Legacy metadata is
 preserved when available; unknown authors and timestamps are omitted rather
-than inferred. Legacy records may include their original path for traceability.
+than inferred.
 
-`physics` identifies the physical domain of an individual record. Linear
-optical records use `"physics": "optics"`; tabulated `n2` records use
-`"physics": "nlo"` (nonlinear optics). The same field is stored on their
-record references in `index.json` so catalogs can distinguish future domains
-without opening every record. It is not a material-level classification:
-one material may eventually have both optical and thermal property records.
-This additive metadata does not change schema version `"1"` or the existing
-optical lookup and interpolation APIs. XMDM can load `n2` tables; the server
-supports catalog filtering by `physics`, evaluation with `parameter="n2"`,
-and resampling that retains the nonlinear classification.
+`physics` identifies the record's physical domain. Linear optical
+records use `"optics"`, nonlinear refractive-index, second-order, and Pockels records
+use `"nlo"`, and thermal and mechanical records use their respective domains.
+The payload physics agrees with its enclosing index group. A legacy
+index uses schema `"1"`, with record lists under each material and files
+at `<material>/<uuid>.json`. Missing physics in legacy data defaults
+to `"optics"`. Use `xmdm migrate SOURCE DESTINATION` to create a v2 copy.
+
+## Reference values
+
+The `reference_value` model stores a reported material property at the stated
+conditions. Its `data` fields are `property`, `unit`, and `value`. The
+value is a number for scalar properties or an object of named tensor
+components for Pockels, second-order nonlinear, and photoelastic coefficients. The index mirrors the
+property and unit. Use `metadata.conditions` for sample, temperature,
+orientation, and optical wavelength where the source specifies them.
+
+| Physics | Property | Unit |
+| --- | --- | --- |
+| `nlo` | `pockels_coefficient` | `pm/V` |
+| `nlo` | `second_order_nonlinear_coefficient` | `pm/V` |
+| `nlo` | `second_order_susceptibility` | `pm/V` |
+| `nlo` | `nonlinear_refractive_index` | `m^2/W` |
+| `optics` | `photoelastic_coefficient` | `1` |
+| `thermal` | `thermal_conductivity` | `W/(m K)` |
+| `thermal` | `thermal_diffusivity` | `m^2/s` |
+| `thermal` | `linear_thermal_expansion` | `1/K` |
+| `thermal` | `specific_heat_capacity` | `J/(kg K)` |
+| `mechanical` | `mass_density` | `kg/m^3` |
+| `mechanical` | `youngs_modulus` | `GPa` |
+| `mechanical` | `poisson_ratio` | `1` |
 
 ## Models
 
@@ -77,8 +119,7 @@ For tabulated materials:
 },
 "metadata": {
   "source": "<reference>",
-  "description": "<comments>",
-  "legacy_path": "tabulated/Ag/CRC.yml"
+  "description": "<comments>"
 }
 }
 ```
@@ -90,8 +131,7 @@ Datasets with more columns preserve them in `additional_columns`, keyed by
 column name. A two-column `n`, `k`, or `n2` dataset has a zero imaginary component.
 `k` stores the extinction coefficient in `re`; `n2` stores the real nonlinear
 index coefficient in `re`. These property types are not converted into `n` or
-permittivity. If a sidecar supplied extra columns, its path is recorded in
-`metadata.additional_legacy_paths`.
+permittivity.
 
 
 For a Drude model,
@@ -110,8 +150,7 @@ For a Drude model,
 },
 "metadata": {
   "source": "<reference>",
-  "description": "<comments>",
-  "legacy_path": "drude.yml"
+  "description": "<comments>"
 }
 }
 ```
@@ -123,7 +162,8 @@ For a Drude model,
 where 
   $\varepsilon_\infty = \varepsilon(\omega \to \infty)$ is the high-frequency permittivity,
   $\omega_p$ is the plasma frequency,
-  $\gamma$ is the Drude damping rate.
+  $\gamma$ is the Drude damping rate. The stored `omega_p` and `gamma`
+  are energy equivalents in eV, and `eps_inf` is dimensionless.
 
 
 
@@ -144,8 +184,7 @@ For a (Drude-)Lorentz model,
   "omega_0": [w0, w1, w2, ...]
 },
 "metadata": {
-  "source": "<reference>",
-  "legacy_path": "lorentz.yml"
+  "source": "<reference>"
 }
 }
 ```
@@ -157,7 +196,8 @@ For a (Drude-)Lorentz model,
   where 
     $\varepsilon_\infty$ is the high-frequency permittivity,
     $\omega_p$ is the shared plasma frequency,
-    $f_j$, $\omega_{0,j}$, and $\gamma_j$ are the oscillator strength, resonance frequency, and damping rate of the j-th Lorentz oscillator. The implemented Lorentz model is this oscillator sum and does not add a separate Drude term.
+    $f_j$, $\omega_{0,j}$, and $\gamma_j$ are the oscillator strength, resonance frequency, and damping rate of the j-th Lorentz oscillator. The stored `f` is dimensionless, and `omega_p`, `omega_0`, and `gamma` are energy
+    equivalents in eV. The model evaluates the given oscillator sum.
 
 
 For a Sellmeier model,
@@ -265,11 +305,11 @@ are not fabricated.
 This directory is the JSON source of the vendor database. `./build.sh` packs
 it into `src/xmdm/db/vendor.sqlite`, which is what xmdm reads and ships.
 
-The vendor database contains 1,472 records across 276 materials, including
+The vendor database contains 1,501 records across 277 materials, including
 the pinned RefractiveIndex.INFO `main` dataset. Its 1,383 entries comprise 994
 tabulated records (`nk`: 633, `n`: 121, `k`: 33, `n2`: 207) and 389 analytic
-formula records. Of the 1,472 catalog records, 207 use `physics="nlo"` and
-1,265 use `physics="optics"`. The one-time main-library import excluded `glass` and
+formula records. The catalog has 1,266 optics, 223 nonlinear optics,
+8 thermal, and 4 mechanical records. The one-time main-library import excluded `glass` and
 `organic` libraries and preserved original references with the attribution
 "downloaded from refractiveindex.info". The previously bundled PDMS/Zhang
 record was separately refreshed from the organic library as
@@ -292,6 +332,6 @@ database is dedicated to the public domain under CC0 1.0; cite each original
 record reference and M. N. Polyanskiy, *Scientific Data* **11**, 94 (2024)
 when using the imported dataset. The pinned source is commit
 [`c5c2f188e848453def5970e347399d653df2ffc2`](https://github.com/polyanskiy/refractiveindex.info-database/tree/c5c2f188e848453def5970e347399d653df2ffc2/database/data/main).
-In this snapshot, `AgGaSe2/Boyd-o` has an incomplete formula-2 coefficient
-list upstream; its values are preserved and evaluation reports the source
-error rather than inferring the missing coefficient.
+For `AgGaSe2/Boyd-o`, xmdm restores the formula-2 coefficient `1600` omitted
+by the upstream YAML. The ordinary-ray coefficients are reproduced from Bhar
+(1976) in [US 6304583 B1, Table V](https://patents.google.com/patent/US6304583B1/en).

@@ -1,9 +1,9 @@
 """Look up material records in the vendor database and custom JSON databases.
 
 The vendor database is a read-only SQLite file shipped with xmdm. Custom
-databases are material-first JSON directories selected with ``db=``. They are
+databases are JSON directories selected with ``db=``. They are
 searched first, in the order given, and the vendor database is the fallback:
-a custom record replaces a vendor record with the same material, model, and
+a custom record replaces a vendor record with the same physics, material, model, and
 name (or the same UUID). Only a record that is not found falls back; a missing
 or invalid custom database is an error.
 """
@@ -14,8 +14,9 @@ import json
 import math
 import os
 import sqlite3
+from uuid import UUID
 from pathlib import Path
-from typing import Any, Callable, Sequence
+from typing import Any, Callable, Literal, Sequence
 
 from . import _store
 from ._store import normalized as _normalized
@@ -23,6 +24,7 @@ from .paths import VENDOR_DATABASE, VENDOR_SOURCE
 
 DatabasePaths = str | os.PathLike[str] | Sequence[str | os.PathLike[str]] | None
 VENDOR = 'vendor'
+OpticalPhysics = Literal['optics', 'nlo']
 
 
 class MaterialNotFound(ValueError):
@@ -34,13 +36,13 @@ class AmbiguousMaterial(ValueError):
 
 
 class _JSONSource:
-  '''A custom material-first JSON database directory.'''
+  '''A custom JSON database directory in either supported index format.'''
 
   def __init__(c, root:Path, key:tuple):
     c.root = root
     c.key = key
     c.label = str(root)
-    c.materials = _store.read_index(root)['materials']
+    c.materials = _store.index_materials(_store.read_index(root))
 
   def read(c, material_id:str, reference:dict[str, Any], label:str) -> dict:
     path = _store.record_path(c.root, reference, label)
@@ -105,8 +107,9 @@ class _Catalog:
     c.entries: dict[str, dict[str, Any]] = {}
     c.overrides: list[tuple[str, dict[str, Any]]] = []
     material_ids: dict[str, str] = {}
-    record_ids: set[str] = set()
-    selectors: set[tuple[str, str, str]] = set()
+    c.by_id: dict[UUID, tuple[_Source, str, dict[str, Any], str]] = {}
+    uuid_physics: dict[UUID, str] = {}
+    selectors: set[tuple[str, str, str, str]] = set()
     for rank, source in enumerate(sources):
       for material_id, entry in source.materials.items():
         key = _normalized(material_id)
@@ -123,15 +126,19 @@ class _Catalog:
           if alias not in merged['aliases']:
             merged['aliases'].append(alias)
         for reference in entry['records']:
+          physics = reference.get('physics', 'optics')
           selector = (
-            key, reference.get('model'), _normalized(str(reference.get('name'))),
+            physics, key, reference['model'], _normalized(reference['name']),
           )
-          if reference.get('id') in record_ids or selector in selectors:
+          record_id = UUID(reference['id'])
+          if uuid_physics.setdefault(record_id, physics) != physics:
+            raise ValueError(f'record UUID {str(record_id)!r} is shared across physics')
+          if record_id in c.by_id or selector in selectors:
             c.overrides.append((material_ids[key], {
               **reference, 'database': source.label,
             }))
             continue
-          record_ids.add(reference.get('id'))
+          c.by_id[record_id] = (source, material_id, reference, material_ids[key])
           selectors.add(selector)
           merged['records'].append((source, material_id, reference))
     c._lookup: dict[str, list[str]] = {}
@@ -140,9 +147,17 @@ class _Catalog:
       for name in {_normalized(name) for name in names if isinstance(name, str)}:
         c._lookup.setdefault(name, []).append(material_id)
 
-  def resolve(c, query:str) -> tuple[str, dict[str, Any]]:
+  def resolve(c, query:str, physics:str | None=None) -> tuple[str, dict[str, Any]]:
     '''Find a material by ID, name, or alias; higher-priority sources win.'''
     matches = c._lookup.get(_normalized(query), [])
+    if physics is not None:
+      matches = [
+        material_id for material_id in matches
+        if any(
+          _matches(reference, physics)
+          for *_, reference in c.entries[material_id]['records']
+        )
+      ]
     if not matches:
       raise MaterialNotFound(f'material {query!r} not found in database')
     best = min(c.entries[material_id]['rank'] for material_id in matches)
@@ -151,19 +166,32 @@ class _Catalog:
       raise AmbiguousMaterial(f'material name {query!r} is ambiguous in database')
     return matches[0], c.entries[matches[0]]
 
-  def materials(c) -> dict[str, dict[str, Any]]:
+  def materials(c, physics:str | None=None) -> dict[str, dict[str, Any]]:
     '''Index-shaped copy; each record reference names its ``database``.'''
-    return {
-      material_id: {
+    materials = {}
+    for material_id, entry in c.entries.items():
+      records = [
+        {**reference, 'database': source.label}
+        for source, _, reference in entry['records']
+        if _matches(reference, physics)
+      ]
+      if physics is not None and not records:
+        continue
+      materials[material_id] = {
         **{k: v for k, v in entry.items() if k not in ('records', 'rank')},
         'aliases': list(entry['aliases']),
-        'records': [
-          {**reference, 'database': source.label}
-          for source, _, reference in entry['records']
-        ],
+        'records': records,
       }
-      for material_id, entry in c.entries.items()
-    }
+    return materials
+
+
+def _matches(
+    reference:dict[str, Any], physics:str | None, model:str | None=None,
+) -> bool:
+  return (
+    (physics is None or reference.get('physics', 'optics') == physics)
+    and (model is None or reference['model'] == model)
+  )
 
 
 _SOURCES: dict[tuple, _Source] = {}
@@ -239,11 +267,15 @@ def _catalog(db:DatabasePaths, vendor:bool) -> _Catalog:
   return _cached(_CATALOGS, key, lambda: _Catalog(sources))
 
 
-def load_index(db:str | os.PathLike[str]) -> tuple[Path, dict[str, Any]]:
+def load_index(
+    db:str | os.PathLike[str], *, raw:bool=False,
+) -> tuple[Path, dict[str, Any]]:
   '''Read the index of one custom JSON database directory.
 
   Args:
     db: database directory containing ``index.json``.
+    raw: return the on-disk index. By default, project references into each
+      material's ``records`` list for both index versions.
 
   Returns:
     ``(root, index)``; the vendor database is not included.
@@ -254,25 +286,46 @@ def load_index(db:str | os.PathLike[str]) -> tuple[Path, dict[str, Any]]:
       'vendor database',
     )
   root = Path(db)
-  return root, _store.read_index(root)
+  index = _store.read_index(root)
+  if not raw and index['schema_version'] == _store.INDEX_VERSION:
+    index = {
+      'schema_version': index['schema_version'],
+      'materials': _store.index_materials(index),
+    }
+  return root, index
 
 
 def load_catalog(
     db:DatabasePaths=None,
     *,
     vendor:bool=True,
+    physics:str | None=None,
 ) -> dict[str, dict[str, Any]]:
   '''Materials of the custom databases and the vendor database, merged.
 
   Args:
     db: custom JSON database directory, or several in priority order.
     vendor: include the vendor database as the lowest-priority source.
+    physics: select a single physics group, or include all groups.
 
   Returns:
     Material ID to entry with ``name``, ``aliases``, and ``records``; each
     record reference carries ``database``: ``'vendor'`` or the custom path.
   '''
-  return _catalog(db, vendor).materials()
+  return _catalog(db, vendor).materials(physics)
+
+
+def load_physics_catalog(
+    db:DatabasePaths=None, *, vendor:bool=True,
+) -> dict[str, dict[str, dict[str, Any]]]:
+  '''Return the merged catalog grouped by physics, then by material ID.'''
+  catalog = _catalog(db, vendor)
+  groups = {
+    reference.get('physics', 'optics')
+    for entry in catalog.entries.values()
+    for *_, reference in entry['records']
+  }
+  return {physics: catalog.materials(physics) for physics in sorted(groups)}
 
 
 def overridden_records(db:DatabasePaths) -> list[dict[str, Any]]:
@@ -296,6 +349,7 @@ def resolve_material(
     db:DatabasePaths=None,
     *,
     vendor:bool=True,
+    physics:str | None=None,
 ) -> str:
   '''Material ID for an ID, name, or alias; custom databases take priority.
 
@@ -303,15 +357,19 @@ def resolve_material(
     MaterialNotFound: nothing matches.
     AmbiguousMaterial: several materials of the same database match.
   '''
-  return _catalog(db, vendor).resolve(query)[0]
+  return _catalog(db, vendor).resolve(query, physics)[0]
 
 
 def available_materials(
     db:DatabasePaths=None,
     *,
     vendor:bool=True,
+    physics:str | None=None,
 ) -> list[str]:
-  return sorted(_catalog(db, vendor).entries, key=str.casefold)
+  '''List material IDs, optionally restricted to a physics group.'''
+  catalog = _catalog(db, vendor)
+  entries = catalog.entries if physics is None else catalog.materials(physics)
+  return sorted(entries, key=str.casefold)
 
 
 def available_model_materials(
@@ -319,12 +377,14 @@ def available_model_materials(
     db:DatabasePaths=None,
     *,
     vendor:bool=True,
+    physics:str | None=None,
 ) -> list[str]:
+  '''List material IDs with records of a model and optional physics group.'''
   return sorted(
     (
       material_id
       for material_id, entry in _catalog(db, vendor).entries.items()
-      if any(reference.get('model') == model for *_, reference in entry['records'])
+      if any(_matches(reference, physics, model) for *_, reference in entry['records'])
     ),
     key=str.casefold,
   )
@@ -332,58 +392,91 @@ def available_model_materials(
 
 def available_records(
     material:str,
-    model:str,
+    model:str | None=None,
     db:DatabasePaths=None,
     *,
     vendor:bool=True,
+    physics:str | None=None,
 ) -> list[str]:
+  '''List record names for a material, optionally filtered by model and physics.'''
   try:
-    _, entry = _catalog(db, vendor).resolve(material)
+    _, entry = _catalog(db, vendor).resolve(material, physics)
   except MaterialNotFound:
     return []
   names = {
     reference['name']
     for *_, reference in entry['records']
-    if reference.get('model') == model and isinstance(reference.get('name'), str)
+    if _matches(reference, physics, model)
   }
   return sorted(names, key=str.casefold)
 
 
+def _list_model_entries(
+    model:str, name:str | None, db:DatabasePaths, physics:OpticalPhysics, verbose:bool,
+) -> list[str]:
+  entries = (
+    available_model_materials(model, db, physics=physics) if name is None
+    else available_records(name, model, db, physics=physics)
+  )
+  if verbose and entries:
+    print('\n'.join(entries))
+  return entries
+
+
 def load_record(
     query:str,
-    model:str,
+    model:str | None=None,
     db:DatabasePaths=None,
     *,
     vendor:bool=True,
+    physics:str | None=None,
 ) -> tuple[dict[str, Any], str]:
-  '''Load a ``material/name`` record of a model.
+  '''Load a record by physics, material and name, or by UUID.
 
   Args:
-    query: record selector in ``material/name`` form.
-    model: record model, such as ``'tabulated'`` or ``'drude'``.
+    query: ``physics/material/name``, a legacy ``material/name``, or a UUID.
+    model: optional model filter, such as ``'tabulated'`` or ``'drude'``.
     db: custom JSON database directory, or several in priority order.
     vendor: fall back to the vendor database.
+    physics: physics for unqualified material/name selectors. A qualified
+      selector or UUID specifies its own physics.
 
   Returns:
     ``(record, material_name)``.
   '''
   catalog = _catalog(db, vendor)
+  if '/' not in query:
+    try:
+      record_id = UUID(query)
+    except ValueError as error:
+      raise ValueError(
+        'record selector must have the form physics/material/name, material/name, or UUID',
+      ) from error
+    match = catalog.by_id.get(record_id)
+    if match is None or not _matches(match[2], None, model):
+      raise ValueError(f'record UUID {query!r} not found in database')
+    source, material_id, reference, canonical_id = match
+    record = source.read(material_id, reference, query)
+    return record, str(catalog.entries[canonical_id]['name'])
+
   parts = query.split('/', maxsplit=1)
+  if parts[0] in _store.PHYSICS and '/' in parts[1]:
+    physics, remainder = parts
+    parts = remainder.split('/', maxsplit=1)
   if len(parts) != 2 or not all(parts):
-    raise ValueError("record name must have the form 'material/name'")
+    raise ValueError('record selector must be physics/material/name or material/name')
   material_query, name_query = parts
-  _, entry = catalog.resolve(material_query)
+  _, entry = catalog.resolve(material_query, physics)
   matches = [
     (source, material_id, reference)
     for source, material_id, reference in entry['records']
-    if reference.get('model') == model
-    and isinstance(reference.get('name'), str)
+    if _matches(reference, physics, model)
     and _normalized(reference['name']) == _normalized(name_query)
   ]
   if not matches:
-    raise ValueError(f'{model} record {query!r} not found in database')
+    raise ValueError(f'record {query!r} not found in database')
   if len(matches) > 1:
-    raise ValueError(f'{model} record name {query!r} is ambiguous in database')
+    raise ValueError(f'record {query!r} is ambiguous; specify physics, model, or UUID')
   source, material_id, reference = matches[0]
   record = source.read(material_id, reference, query)
   return record, str(entry['name'])
@@ -434,6 +527,7 @@ __all__ = [
   'database_paths',
   'load_catalog',
   'load_index',
+  'load_physics_catalog',
   'load_record',
   'overridden_records',
   'resolve_material',

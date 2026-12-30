@@ -1,0 +1,25 @@
+{
+  "schema_version": "1",
+  "physics": "nlo",
+  "model": "reference_value",
+  "name": "Pernice-SHG-1550",
+  "id": "47d1ddba-5a3b-5973-9bdc-58aebaa00d42",
+  "data": {
+    "property": "second_order_susceptibility",
+    "unit": "pm/V",
+    "value": 4.7
+  },
+  "metadata": {
+    "source": "W. H. P. Pernice et al., Appl. Phys. Lett. 100, 223501 (2012) (https://doi.org/10.1063/1.4722941)",
+    "conditions": {
+      "process": "SHG",
+      "input_wavelength_nm": 1550,
+      "output_wavelength_nm": 775,
+      "form": "c-axis-oriented sputtered polycrystalline thin film",
+      "method": "microring SHG fit",
+      "reported_as": "magnitude",
+      "reported_uncertainty": 3
+    },
+    "description": "The source reports a scalar susceptibility inferred from modal overlap and enhancement. The value is in the source’s χ(2) convention."
+  }
+}

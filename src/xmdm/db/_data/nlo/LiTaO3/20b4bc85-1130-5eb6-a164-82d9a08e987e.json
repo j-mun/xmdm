@@ -1,0 +1,30 @@
+{
+  "schema_version": "1",
+  "physics": "nlo",
+  "model": "reference_value",
+  "name": "Shoji-SHG-1064",
+  "id": "20b4bc85-1130-5eb6-a164-82d9a08e987e",
+  "data": {
+    "property": "second_order_nonlinear_coefficient",
+    "unit": "pm/V",
+    "value": {
+      "d31": 0.85,
+      "d33": 13.8
+    }
+  },
+  "metadata": {
+    "source": "I. Shoji et al., J. Opt. Soc. Am. B 14, 2268–2294 (1997), Table 10 (https://doi.org/10.1364/JOSAB.14.002268)",
+    "conditions": {
+      "process": "SHG",
+      "input_wavelength_nm": 1064,
+      "output_wavelength_nm": 532.0,
+      "point_group": "3m",
+      "axes": {
+        "z": "crystallographic c axis (polar axis)"
+      },
+      "form": "bulk crystal",
+      "reported_as": "magnitude"
+    },
+    "description": "Bulk material reference for TFLT, with d33 along the polar axis."
+  }
+}

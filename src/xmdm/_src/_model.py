@@ -9,13 +9,13 @@ from typing import Any
 import jax
 import jax.numpy as jp
 import xser
-from ..db.validation import numeric_parameter
+from ..db.validation import model_parameters, numeric_parameter
 
 from ._tabulated import _convert_unit
 from ..db.database import (
   DatabasePaths,
-  available_model_materials,
-  available_records,
+  OpticalPhysics,
+  _list_model_entries,
   load_record,  
 )
 
@@ -25,16 +25,6 @@ Array = jax.Array
 def _energy_eV(frequency:Array, unit:str) -> Array:
   '''Convert a spectral coordinate to photon energy in eV.'''
   return _convert_unit(frequency, unit, 'eV')
-
-
-def _available_model_entries(
-    model:str,
-    name:str | None,
-    db:DatabasePaths,
-) -> list[str]:
-  if name is None:
-    return available_model_materials(model, db)
-  return available_records(name, model, db)
 
 
 def _metadata(record:dict[str, Any], material_name:str) -> dict[str, str | None]:
@@ -56,6 +46,13 @@ def _numeric_parameter(
   )
 
 
+def _record_parameters(record:dict[str, Any]) -> dict[str, Array]:
+  return {
+    name: jp.asarray(value, dtype=jp.float32)
+    for name, value in model_parameters(record).items()
+  }
+
+
 class Drude(xser.SpecNode):
   '''Free-carrier dispersion model with parameters expressed in eV.'''
 
@@ -73,24 +70,20 @@ class Drude(xser.SpecNode):
       cls,
       name:str | None=None,
       db:DatabasePaths=None,
+      *,
+      physics:OpticalPhysics='optics',
+      verbose:bool=True,
   ) -> list[str]:
-    '''List materials or Drude record names in the selected databases.'''
-    return _available_model_entries('drude', name, db)
+    '''List materials or Drude record names in the selected databases by physics, printing when verbose.'''
+    return _list_model_entries('drude', name, db, physics, verbose)
 
   @classmethod
   def from_db(
-      cls, name:str, db:DatabasePaths=None
+      cls, name:str, db:DatabasePaths=None, *, physics:OpticalPhysics='optics',
   ) -> Drude:
-    '''Load a material/name record from custom databases, then the vendor one.'''
-    record, material_name = load_record(name, 'drude', db)
-    try:
-      parameters = {
-        key: _numeric_parameter(record['data'][key], key)
-        for key in ('eps_inf', 'omega_p', 'gamma')
-      }
-    except (KeyError, TypeError) as error:
-      raise ValueError(f'invalid Drude parameters for {name!r}') from error
-    return cls(**parameters, **_metadata(record, material_name))
+    '''Load a record, using physics for unqualified material/name selectors.'''
+    record, material_name = load_record(name, 'drude', db, physics=physics)
+    return cls(**_record_parameters(record), **_metadata(record, material_name))
 
   @classmethod
   def from_params(
@@ -140,38 +133,20 @@ class Lorentz(xser.SpecNode):
       cls,
       name:str | None=None,
       db:DatabasePaths=None,
+      *,
+      physics:OpticalPhysics='optics',
+      verbose:bool=True,
   ) -> list[str]:
-    '''List materials or Lorentz record names in the selected databases.'''
-    return _available_model_entries('lorentz', name, db)
+    '''List materials or Lorentz record names in the selected databases by physics, printing when verbose.'''
+    return _list_model_entries('lorentz', name, db, physics, verbose)
 
   @classmethod
   def from_db(
-      cls, name:str, db:DatabasePaths=None
+      cls, name:str, db:DatabasePaths=None, *, physics:OpticalPhysics='optics',
   ) -> Lorentz:
-    '''Load a material/name record from custom databases, then the vendor one.'''
-    record, material_name = load_record(name, 'lorentz', db)
-    try:
-      parameters = {
-        'eps_inf': _numeric_parameter(record['data']['eps_inf'], 'eps_inf'),
-        'omega_p': _numeric_parameter(record['data']['omega_p'], 'omega_p'),
-        'gamma': _numeric_parameter(
-          record['data']['gamma'], 'gamma', array=True
-        ),
-        'omega_0': _numeric_parameter(
-          record['data']['omega_0'], 'omega_0', array=True
-        ),
-        'f': _numeric_parameter(record['data']['f'], 'f', array=True),
-      }
-    except (KeyError, TypeError) as error:
-      raise ValueError(f'invalid Lorentz parameters for {name!r}') from error
-    if not (
-      parameters['f'].ndim == parameters['gamma'].ndim
-      == parameters['omega_0'].ndim == 1
-      and parameters['f'].shape == parameters['gamma'].shape
-      == parameters['omega_0'].shape
-    ):
-      raise ValueError(f'invalid Lorentz oscillator arrays for {name!r}')
-    return cls(**parameters, **_metadata(record, material_name))
+    '''Load a record, using physics for unqualified material/name selectors.'''
+    record, material_name = load_record(name, 'lorentz', db, physics=physics)
+    return cls(**_record_parameters(record), **_metadata(record, material_name))
 
   @classmethod
   def from_params(
@@ -225,27 +200,20 @@ class Sellmeier(xser.SpecNode):
       cls,
       name:str | None=None,
       db:DatabasePaths=None,
+      *,
+      physics:OpticalPhysics='optics',
+      verbose:bool=True,
   ) -> list[str]:
-    '''List materials or Sellmeier record names in the selected databases.'''
-    return _available_model_entries('sellmeier', name, db)
+    '''List materials or Sellmeier record names in the selected databases by physics, printing when verbose.'''
+    return _list_model_entries('sellmeier', name, db, physics, verbose)
 
   @classmethod
   def from_db(
-      cls, name:str, db:DatabasePaths=None
+      cls, name:str, db:DatabasePaths=None, *, physics:OpticalPhysics='optics',
   ) -> Sellmeier:
-    record, _ = load_record(name, 'sellmeier', db)
-    data = record['data']
-    try:
-      B = _numeric_parameter(data['B'], 'B', array=True)
-      C = _numeric_parameter(data['C'], 'C', array=True)
-      unit = data.get('unit', 'um')
-    except (KeyError, TypeError, ValueError) as error:
-      raise ValueError(f'invalid Sellmeier parameters for {name!r}') from error
-    if B.ndim != 1 or C.ndim != 1 or B.shape != C.shape or B.size == 0:
-      raise ValueError(f'invalid Sellmeier coefficient arrays for {name!r}')
-    if unit not in ('m', 'nm', 'um'):
-      raise ValueError(f'unsupported Sellmeier wavelength unit: {unit!r}')
-    return cls(B=B, C=C, unit=unit)
+    '''Load a record, using physics for unqualified material/name selectors.'''
+    record, _ = load_record(name, 'sellmeier', db, physics=physics)
+    return cls(**_record_parameters(record), unit=record['data'].get('unit', 'um'))
 
   @classmethod
   def from_params(
@@ -284,26 +252,20 @@ class Cauchy(xser.SpecNode):
       cls,
       name:str | None=None,
       db:DatabasePaths=None,
+      *,
+      physics:OpticalPhysics='optics',
+      verbose:bool=True,
   ) -> list[str]:
-    '''List materials or Cauchy record names in the selected databases.'''
-    return _available_model_entries('cauchy', name, db)
+    '''List materials or Cauchy record names in the selected databases by physics, printing when verbose.'''
+    return _list_model_entries('cauchy', name, db, physics, verbose)
 
   @classmethod
   def from_db(
-      cls, name:str, db:DatabasePaths=None
+      cls, name:str, db:DatabasePaths=None, *, physics:OpticalPhysics='optics',
   ) -> Cauchy:
-    record, _ = load_record(name, 'cauchy', db)
-    data = record['data']
-    try:
-      A = _numeric_parameter(data['A'], 'A')
-      B = _numeric_parameter(data['B'], 'B')
-      C = _numeric_parameter(data['C'], 'C')
-    except (KeyError, TypeError) as error:
-      raise ValueError(f'invalid Cauchy parameters for {name!r}') from error
-    unit = data.get('unit', 'um')
-    if unit not in ('m', 'nm', 'um'):
-      raise ValueError(f'unsupported Cauchy wavelength unit: {unit!r}')
-    return cls(A=A, B=B, C=C, unit=unit)
+    '''Load a record, using physics for unqualified material/name selectors.'''
+    record, _ = load_record(name, 'cauchy', db, physics=physics)
+    return cls(**_record_parameters(record), unit=record['data'].get('unit', 'um'))
 
   @classmethod
   def from_params(
@@ -347,36 +309,28 @@ class RefractiveIndexFormula(xser.SpecNode):
       cls,
       name:str | None=None,
       db:DatabasePaths=None,
+      *,
+      physics:OpticalPhysics='optics',
+      verbose:bool=True,
   ) -> list[str]:
-    '''List materials or RefractiveIndex.INFO formula record names.'''
-    return _available_model_entries('rii_formula', name, db)
+    '''List materials or RefractiveIndex.INFO formula record names by physics, printing when verbose.'''
+    return _list_model_entries('rii_formula', name, db, physics, verbose)
 
   @classmethod
   def from_db(
-      cls, name:str, db:DatabasePaths=None,
+      cls, name:str, db:DatabasePaths=None, *, physics:OpticalPhysics='optics',
   ) -> RefractiveIndexFormula:
-    record, material_name = load_record(name, 'rii_formula', db)
+    '''Load a record, using physics for unqualified material/name selectors.'''
+    record, material_name = load_record(name, 'rii_formula', db, physics=physics)
     data = record['data']
-    try:
-      formula = data['formula']
-      coefficients = _numeric_parameter(
-        data['coefficients'], 'coefficients', array=True,
-      )
-      unit = data.get('unit', 'um')
-      range_value = data.get('wavelength_range')
-      wavelength_range = (
-        tuple(float(value) for value in range_value)
-        if range_value is not None else None
-      )
-    except (KeyError, TypeError, ValueError) as error:
-      raise ValueError(
-        f'invalid RefractiveIndex.INFO formula parameters for {name!r}',
-      ) from error
+    parameters = _record_parameters(record)
+    range_value = data.get('wavelength_range')
+    wavelength_range = tuple(range_value) if range_value is not None else None
     metadata = _metadata(record, material_name)
     return cls(
-      coefficients=coefficients,
-      formula=formula,
-      unit=unit,
+      **parameters,
+      formula=data['formula'],
+      unit=data.get('unit', 'um'),
       wavelength_range=wavelength_range,
       **metadata,
     )

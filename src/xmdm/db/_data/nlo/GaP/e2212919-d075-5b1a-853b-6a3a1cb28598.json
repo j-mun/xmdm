@@ -1,0 +1,28 @@
+{
+  "schema_version": "1",
+  "physics": "nlo",
+  "model": "reference_value",
+  "name": "Kuznetsov-GaPOI-Kerr-1550",
+  "id": "e2212919-d075-5b1a-853b-6a3a1cb28598",
+  "data": {
+    "property": "nonlinear_refractive_index",
+    "unit": "m^2/W",
+    "value": 1.1e-17
+  },
+  "metadata": {
+    "source": "N. Kuznetsov et al., Nature 640 (2025) (https://doi.org/10.1038/s41586-025-08666-z)",
+    "conditions": {
+      "process": "optical Kerr effect",
+      "point_group": "-43m",
+      "axes": {
+        "x": "[100]",
+        "y": "[010]",
+        "z": "[001]"
+      },
+      "form": "thin film on SiO2",
+      "pump_wavelength_nm": 1550,
+      "method": "material coefficient quoted in the parametric amplifier study"
+    },
+    "description": "Representative material index for GaP-on-oxide parametric amplification near 1550 nm."
+  }
+}

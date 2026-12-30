@@ -1,0 +1,20 @@
+{
+  "schema_version": "1",
+  "physics": "mechanical",
+  "model": "reference_value",
+  "name": "Hopcroft-Youngs-modulus",
+  "id": "4251d522-c674-5fb2-9ff2-bc3ecfce7b4f",
+  "data": {
+    "property": "youngs_modulus",
+    "unit": "GPa",
+    "value": 130
+  },
+  "metadata": {
+    "source": "M. A. Hopcroft, W. D. Nix, and T. W. Kenny, J. Microelectromech. Syst. 19, 229–238 (2010), Sec. V (https://doi.org/10.1109/JMEMS.2009.2039697)",
+    "conditions": {
+      "form": "single crystal",
+      "loading_direction": "[100]"
+    },
+    "description": "Cubic crystal basis, with uniaxial load along a principal crystal axis."
+  }
+}

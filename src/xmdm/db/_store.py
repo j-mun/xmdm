@@ -22,7 +22,23 @@ from pathlib import Path
 from typing import Any, Sequence
 
 SCHEMA_VERSION = '1'
-VENDOR_FORMAT = '1'
+INDEX_VERSION = '2'
+VENDOR_FORMAT = '2'
+PHYSICS = ('optics', 'nlo', 'thermal', 'mechanical')
+REFERENCE_PROPERTIES = {
+  'pockels_coefficient': ('nlo', 'pm/V', 'r'),
+  'second_order_nonlinear_coefficient': ('nlo', 'pm/V', 'd'),
+  'second_order_susceptibility': ('nlo', 'pm/V', None),
+  'nonlinear_refractive_index': ('nlo', 'm^2/W', None),
+  'photoelastic_coefficient': ('optics', '1', 'p'),
+  'thermal_conductivity': ('thermal', 'W/(m K)', None),
+  'thermal_diffusivity': ('thermal', 'm^2/s', None),
+  'linear_thermal_expansion': ('thermal', '1/K', None),
+  'specific_heat_capacity': ('thermal', 'J/(kg K)', None),
+  'mass_density': ('mechanical', 'kg/m^3', None),
+  'youngs_modulus': ('mechanical', 'GPa', None),
+  'poisson_ratio': ('mechanical', '1', None),
+}
 VENDOR_SOURCE = Path(__file__).resolve().with_name('_data')
 VENDOR_DATABASE = Path(__file__).resolve().with_name('vendor.sqlite')
 
@@ -43,7 +59,7 @@ _VENDOR_SCHEMA = '''
     reference TEXT NOT NULL,
     payload TEXT NOT NULL
   );
-  CREATE INDEX records_material_idx ON records(material_id, model);
+  CREATE INDEX records_physics_idx ON records(physics, material_id, model);
 '''
 
 
@@ -80,7 +96,8 @@ def read_index(root:Path) -> dict[str, Any]:
   if not index_path.is_file():
     raise ValueError(f'material database index does not exist: {str(index_path)!r}')
   index = read_json(index_path)
-  if index.get('schema_version') != SCHEMA_VERSION:
+  version = index.get('schema_version')
+  if version not in (SCHEMA_VERSION, INDEX_VERSION):
     raise ValueError(
       f'unsupported database schema version in {str(index_path)!r}: '
       f'{index.get("schema_version")!r}'
@@ -96,17 +113,100 @@ def read_index(root:Path) -> dict[str, Any]:
     ):
       raise ValueError(f'invalid material entry in {str(index_path)!r}')
     aliases = entry.get('aliases', [])
-    records = entry.get('records')
     if (
       not isinstance(entry.get('name'), str)
       or not entry['name']
       or not isinstance(aliases, list)
       or not all(isinstance(alias, str) for alias in aliases)
-      or not isinstance(records, list)
-      or not all(isinstance(record, dict) for record in records)
     ):
       raise ValueError(f'invalid material entry in {str(index_path)!r}')
+    if version == SCHEMA_VERSION:
+      _check_references(entry.get('records', []), index_path)
+    elif 'records' in entry or not _path_component(material_id):
+      raise ValueError(f'invalid material entry in {str(index_path)!r}')
+  if version == INDEX_VERSION:
+    groups = index.get('physics')
+    if not isinstance(groups, dict):
+      raise ValueError(f'invalid physics catalog in {str(index_path)!r}')
+    for physics, group in groups.items():
+      if physics not in PHYSICS or not isinstance(group, dict):
+        raise ValueError(f'invalid physics group {physics!r} in {str(index_path)!r}')
+      for material_id, references in group.items():
+        if material_id not in materials:
+          raise ValueError(f'unknown material {material_id!r} in physics group {physics!r}')
+        _check_references(references, index_path)
+        for reference in references:
+          if (
+            reference.get('physics', physics) != physics
+            or reference.get('path') != f'{physics}/{material_id}/{reference["id"]}.json'
+            or not isinstance(reference.get('property'), str)
+            or 'value_unit' not in reference
+            or (
+              reference['value_unit'] is not None
+              and not isinstance(reference['value_unit'], str)
+            )
+          ):
+            raise ValueError(f'invalid {physics} record reference in {str(index_path)!r}')
   return index
+
+
+def _path_component(value:str) -> bool:
+  return value not in ('', '.', '..') and '/' not in value and '\\' not in value
+
+
+def _check_references(references:Any, path:Path) -> None:
+  if not isinstance(references, list) or any(
+    not isinstance(reference, dict)
+    or not all(
+      isinstance(reference.get(field), str) and reference[field]
+      for field in ('id', 'model', 'name', 'path')
+    )
+    or not isinstance(reference.get('physics', 'optics'), str)
+    for reference in references
+  ):
+    raise ValueError(f'invalid record references in {str(path)!r}')
+  for reference in references:
+    try:
+      uuid.UUID(reference['id'])
+    except ValueError as error:
+      raise ValueError(f'invalid record ID in {str(path)!r}') from error
+
+
+def index_materials(index:dict[str, Any]) -> dict[str, Any]:
+  '''Project either index version onto the shared material catalog.'''
+  if index['schema_version'] == SCHEMA_VERSION:
+    return {
+      material_id: {'records': [], **entry}
+      for material_id, entry in index['materials'].items()
+    }
+  materials = {
+    material_id: {**entry, 'records': []}
+    for material_id, entry in index['materials'].items()
+  }
+  for physics, group in index['physics'].items():
+    for material_id, references in group.items():
+      materials[material_id]['records'].extend(
+        {**reference, 'physics': physics} for reference in references
+      )
+  return materials
+
+
+def record_property(record:dict[str, Any]) -> tuple[str, str | None]:
+  '''Identify the native property and its unit for existing record models.'''
+  model = record['model']
+  if model == 'reference_value':
+    return record['data'].get('property'), record['data'].get('unit')
+  if model == 'tabulated':
+    kind = record['data'].get('type')
+    if kind == 'n2':
+      return 'nonlinear_refractive_index', record['data'].get('value_unit')
+    if kind == 'k':
+      return 'extinction_coefficient', '1'
+    if kind in ('e', 'eps'):
+      return 'relative_permittivity', '1'
+  elif model in ('drude', 'lorentz', 'sellmeier'):
+    return 'relative_permittivity', '1'
+  return 'refractive_index', '1'
 
 
 def record_path(root:Path, reference:dict[str, Any], label:str) -> Path:
@@ -156,10 +256,16 @@ def check_record(
     raise ValueError(f'invalid model data in {where}')
   if not isinstance(record.get('metadata'), dict):
     raise ValueError(f'invalid record metadata in {where}')
+  if 'property' in reference and (
+    reference['property'], reference.get('value_unit'),
+  ) != record_property(record):
+    raise ValueError(f'record property does not match index entry for {label!r}')
 
 
 def check_database(
     root:Path,
+    *,
+    index:dict[str, Any] | None=None,
 ) -> tuple[list[tuple[str, dict[str, Any], dict[str, Any]]], list[str]]:
   '''Read every record of a JSON database and collect format problems.
 
@@ -171,25 +277,27 @@ def check_database(
     record that passed, and one message per problem found. An unreadable
     index raises ``ValueError`` instead.
   '''
-  index = read_index(root)
+  index = read_index(root) if index is None else index
   records = []
   problems = []
   paths = set()
   ids = set()
   selectors = set()
-  for material_id, entry in index['materials'].items():
+  for material_id, entry in index_materials(index).items():
     for reference in entry['records']:
       label = f'{material_id}/{reference.get("name")}'
       selector = (
+        reference.get('physics', 'optics'),
         normalized(material_id), reference.get('model'),
         normalized(str(reference.get('name', ''))),
       )
       if selector in selectors:
         problems.append(f'duplicate {reference.get("model")} record {label!r}')
       selectors.add(selector)
-      if reference.get('id') in ids:
+      record_id = uuid.UUID(reference['id'])
+      if record_id in ids:
         problems.append(f'duplicate record ID {reference.get("id")!r}')
-      ids.add(reference.get('id'))
+      ids.add(record_id)
       try:
         path = record_path(root, reference, label)
         paths.add(path)
@@ -199,7 +307,10 @@ def check_database(
         problems.append(str(error))
         continue
       records.append((material_id, reference, record))
-  for path in sorted(root.resolve().glob('*/*.json')):
+  root = root.resolve()
+  for path in sorted(root.rglob('*.json')):
+    if path.parent == root:
+      continue
     if path not in paths:
       problems.append(f'record file is not in the index: {str(path)!r}')
   return records, problems
@@ -229,7 +340,7 @@ def build_vendor(source:Path, target:Path) -> dict[str, Any]:
     Summary with the material and record counts and the source digest.
   '''
   index = read_index(source)
-  records, problems = check_database(source)
+  records, problems = check_database(source, index=index)
   if problems:
     raise ValueError(
       f'cannot build the vendor database from {str(source)!r}:\n  '
